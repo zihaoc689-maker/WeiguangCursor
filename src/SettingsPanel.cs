@@ -186,6 +186,7 @@ namespace Glow
                     Range("定位半径",o.LocateRadius,32,240,2,"px",v=>o.LocateRadius=v);
                     Range("定位时长",o.LocateMs,200,1500,10,"ms",v=>o.LocateMs=v);
                     break;
+                case 5:UpdateOptions();break;
                 default:
                     var extras=Ui.Grid("34","*,8,*,8,1.15*");
                     extras.Put(Ui.Button("场景与应用",()=>OpenPreferences(0)));
@@ -206,7 +207,7 @@ namespace Glow
                     Add(box);
                     TipText("进程名用逗号或换行分隔。前台时还原指针并暂停光效。");
                     Divider(true);
-                    Add(Ui.Pair(Ui.Text("配置与导出",14,Ui.Fg,true),Ui.Text("微光  1.3   ·   Windows 10 / 11",11.5,Ui.Dim),27).Gap(0,0,0,7));
+                    Add(Ui.Pair(Ui.Text("配置与导出",14,Ui.Fg,true),Ui.Text("微光  "+Release.Current+"   ·   Windows 10 / 11",11.5,Ui.Dim),27).Gap(0,0,0,7));
                     var tools=Ui.Grid("34","*,8,*,8,1.2*");
                     var load=Ui.Button("导入配置",Import);var save=Ui.Button("导出配置",ExportSettings);var pointers=Ui.Button("导出指针",ExportCursors);
                     Ui.Tip(load,"从微光 JSON 文件载入整套设置，开机启动偏好保持不变。");
@@ -215,6 +216,7 @@ namespace Glow
                     tools.Put(load);tools.Put(save,0,2);tools.Put(pointers,0,4);Add(tools);
                     break;
             }
+            ShowUpdateStatus();
             scroll.ScrollToVerticalOffset(y);
         }
         void PickExcluded()

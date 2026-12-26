@@ -64,9 +64,9 @@ namespace Glow
             var v=new DrawingVisual();
             var o=new Options();
             using(var dc=v.RenderOpen()){
-                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(17,27,42)),null,new Rect(0,0,1240,642));
-                dc.DrawRectangle(Brushes.WhiteSmoke,null,new Rect(640,0,600,484));
-                for(int i=0;i<4;i++){
+                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(17,27,42)),null,new Rect(0,0,1240,1122));
+                dc.DrawRectangle(Brushes.WhiteSmoke,null,new Rect(640,0,600,964));
+                for(int i=0;i<Names.Shape.Length;i++){
                     int k=0;
                     foreach(var a in new []{o.Chinese,o.English,o.Caps}){
                         dc.DrawImage(Art.Raster(i,Role.Arrow,a,104),new Rect(30+125*k,9+120*i,104,104));k++;
@@ -81,11 +81,11 @@ namespace Glow
                     }
                 }
                 for(int i=0;i<Roles.Id.Length;i++){
-                    dc.DrawImage(Art.Raster(0,(Role)i,o.Caps,56,.35),new Rect(22+71*i,508,56,56));
-                    dc.DrawImage(Art.Raster(0,(Role)i,o.Chinese,32,.6),new Rect(33+71*i,585,32,32));
+                    dc.DrawImage(Art.Raster(0,(Role)i,o.Caps,56,.35),new Rect(22+71*i,988,56,56));
+                    dc.DrawImage(Art.Raster(0,(Role)i,o.Chinese,32,.6),new Rect(33+71*i,1065,32,32));
                 }
             }
-            var rt=new RenderTargetBitmap(1240,642,96,96,PixelFormats.Pbgra32);rt.Render(v);
+            var rt=new RenderTargetBitmap(1240,1122,96,96,PixelFormats.Pbgra32);rt.Render(v);
             SavePng(rt,"bin/Assets.png");
         }
         [STAThread] public static void Main(string[] args)
@@ -98,8 +98,8 @@ namespace Glow
                 var t=Stopwatch.StartNew();int checks=0;
                 foreach(int n in new[]{48,16,24,32,64,96,144,224}){
                     long start=t.ElapsedMilliseconds;
-                    foreach(Role r in Enum.GetValues(typeof(Role))){
-                        var asset=Codec.Create(0,n,"#FF4050",r,true,900);
+                    for(int family=0;family<Names.Shape.Length;family++)foreach(Role r in Enum.GetValues(typeof(Role))){
+                        var asset=Codec.Create(family,n,"#FF4050",r,true,900);
                         IntPtr h=asset.Open();
                         try{Inspect(h,r,n,asset.IsAnimated);checks++;}
                         finally{Native.DestroyCursor(h);}

@@ -130,14 +130,16 @@ namespace Glow
                     foreach(var scroll in Desc<ScrollViewer>(desk).Where(x=>x.Content is StackPanel))
                         Console.WriteLine(t+" height "+scroll.ExtentHeight+" viewport "+scroll.ViewportHeight);
                 }
-                foreach(int i in new[]{1,2,3,0}){
+                foreach(int i in Enumerable.Range(1,Names.Shape.Length).Select(v=>v%Names.Shape.Length)){
                     string shape=Names.Letter[i]+" "+Names.Shape[i];
                     Click(desk,shape);
                     if(runtime.S.Shape!=i)throw new Exception("Shape "+shape);
                     desk.SettingsUpdated(true);
                     Dump(root,"shape"+i);
                 }
-                Click(desk,"英文");Click(desk,"浅色");Click(desk,"文本选择");Dump(root,"light");
+                desk.GoToUpdates();Wait(80);Dump(root,"update-offline");
+                if(Get<Button>(desk,"检查更新").IsEnabled||Get<CheckBox>(desk,"自动检查更新").IsEnabled)throw new Exception("preview networking");
+                Click(desk,"外观");Click(desk,"英文");Click(desk,"浅色");Click(desk,"文本选择");Dump(root,"light");
                 Click(desk,"大写");Click(desk,"正文");Click(desk,"后台工作");Dump(root,"paper");
                 Click(desk,"深色");Click(desk,"普通选择");
                 Click(desk,"播放演示");Wait(470);Dump(root,"demo");Wait(280);Dump(root,"demo2");Click(desk,"停止演示");
@@ -153,11 +155,19 @@ namespace Glow
                 if(picker.Value!="#085BCA")throw new Exception("color input "+picker.Value);
                 picker.Close();
                 runtime.Dispose();
-                var paused=new Session(false);paused.Start(true,true);
+                var paused=new Session(false);paused.Updates.Settings.Check=false;paused.Start(true,true);
                 var tray=(Tray)typeof(Session).GetField("tray",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(paused);
                 for(int i=0;i<15;i++)tray.PopulateScenes();
                 var menus=(System.Windows.Forms.ToolStripMenuItem)typeof(Tray).GetField("profiles",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(tray);
                 if(menus.DropDownItems.Count!=6)throw new Exception("Tray scene count");
+                var shapes=(System.Windows.Forms.ToolStripMenuItem)typeof(Tray).GetField("shape",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(tray);
+                if(shapes.DropDownItems.Count!=Names.Shape.Length)throw new Exception("Tray shape count");
+                for(int i=0;i<Names.Shape.Length;i++){
+                    shapes.DropDownItems[i].PerformClick();
+                    if(paused.S.Shape!=i)throw new Exception("Tray select");
+                    paused.Command(2);
+                    if(paused.S.Shape!=(i+1)%Names.Shape.Length)throw new Exception("Shape cycle");
+                }
                 menus.DropDownItems[3].PerformClick();if(paused.S.Selected!="game")throw new Exception("Tray scene change");
                 menus.DropDownItems[0].PerformClick();if(paused.S.Selected!="home")throw new Exception("Tray restore");
                 var other=new WindowDesk(paused);

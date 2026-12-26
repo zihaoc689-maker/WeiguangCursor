@@ -39,7 +39,7 @@ namespace Glow
 
     // UI thumbnails and native cursors are drawn from the same 32-unit geometry.
     // Drawing is thread-local, with no dependencies on an installed icon font.
-    internal sealed class Art
+    internal sealed partial class Art
     {
         [ThreadStatic] static Dictionary<string,Geometry> geometries;
         readonly DrawingContext g;
@@ -92,6 +92,7 @@ namespace Glow
         }
         void Arrow(int type)
         {
+            if(type>=4){EditionArrow(type);return;}
             switch(type)
             {
                 case 0:
@@ -152,6 +153,8 @@ namespace Glow
         void Draw(int type,Role role,double phase)
         {
             double pulse=.5-.5*Math.Cos(2*Math.PI*phase);
+            if(type>=4&&EditionRole(type,role,phase,pulse))return;
+            if(type>=1&&type<=3&&ThemeRole(type,role,phase,pulse))return;
             switch(role){
                 case Role.Arrow:Arrow(type);break;
                 case Role.Text:
@@ -235,4 +238,3 @@ namespace Glow
         }
     }
 }
-

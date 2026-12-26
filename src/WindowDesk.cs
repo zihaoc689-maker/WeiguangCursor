@@ -16,9 +16,9 @@ namespace Glow
     {
         readonly Session session;
         Options S {get {return session.S;}}
-        readonly Button[] shapeCards=new Button[4],roleButtons=new Button[17];
-        readonly Image[] shapePics=new Image[4],rolePics=new Image[17];
-        readonly TextBlock[] letters=new TextBlock[4];
+        readonly Button[] shapeCards=new Button[Names.Shape.Length],roleButtons=new Button[17];
+        readonly Image[] shapePics=new Image[Names.Shape.Length],rolePics=new Image[17];
+        readonly TextBlock[] letters=new TextBlock[Names.Shape.Length];
         readonly DispatcherTimer tour=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(1560)};
         readonly DispatcherTimer infoDelay=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(3600)};
         int chosenRole,background,testing,tab;
@@ -107,7 +107,7 @@ namespace Glow
         UIElement TopBar()
         {
             var caption=Ui.Row(Ui.Logo(),Ui.Text("微光",22,Ui.Fg,true).Gap(9),
-                new Border{Background=Ui.B("#364357"),Height=18,Width=1}.Gap(17,0,15),Ui.Text("Windows 鼠标指针",13.5,"#B4C3D8"));
+                new Border{Background=Ui.B("#364357"),Height=18,Width=1}.Gap(17,0,15),Ui.Text("Windows 鼠标指针   ·   "+Release.Current.ToString(2),13,"#B4C3D8"));
             var title=new Grid{Background=Brushes.Transparent};
             title.Children.Add(caption);
             Ui.Dragger(title,this,true);
@@ -129,18 +129,23 @@ namespace Glow
         }
         UIElement Cards()
         {
-            var row=new UniformGrid {Columns=4,Rows=1,Margin=new Thickness(-6,0,-6,0)};
-            for(int i=0;i<4;i++){
-                int k=i;var pic=shapePics[i]=Ui.Picture(55);
-                pic.Effect=new System.Windows.Media.Effects.DropShadowEffect {Color=Colors.Black,Opacity=.32,BlurRadius=9,ShadowDepth=3,Direction=270};
-                var text=Ui.Col(Ui.Text(Names.Shape[k],17,Ui.Fg,true),Ui.Text(Names.Subtitle[k],12,Ui.Dim).Gap(0,5));
-                text.VerticalAlignment=VerticalAlignment.Center;
-                letters[k]=Ui.Text(Names.Letter[k],13,Ui.Dim,true);letters[k].FontFamily=Ui.Mono;letters[k].VerticalAlignment=VerticalAlignment.Top;
-                var g=Ui.Grid("*","68,*,a");
-                g.Put(pic);g.Put(text.Gap(10),0,1);g.Put(letters[k].Gap(0,1,1),0,2);
-                var b=shapeCards[i]=Ui.Button(g,()=>session.ChooseShape(k)).Name(Names.Letter[k]+" "+Names.Shape[k]);
+            var row=new UniformGrid{Columns=shapeCards.Length,Rows=1,Margin=new Thickness(-4,0,-4,0)};
+            for(int i=0;i<shapeCards.Length;i++){
+                int k=i;
+                var pic=shapePics[i]=Ui.Picture(44);
+                pic.Margin=new Thickness(k==0||k==6?11:2,1,0,0);
+                pic.Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,Opacity=.26,BlurRadius=6,ShadowDepth=2,Direction=270};
+                var label=Ui.Text(Names.Shape[k],14,Ui.Fg,true);
+                label.HorizontalAlignment=HorizontalAlignment.Center;
+                letters[k]=Ui.Text(Names.Letter[k],11.5,Ui.Dim,true);
+                letters[k].FontFamily=Ui.Mono;letters[k].VerticalAlignment=VerticalAlignment.Top;
+                letters[k].HorizontalAlignment=HorizontalAlignment.Left;
+                var g=Ui.Grid("*,24","*");
+                g.Put(pic);g.Put(letters[k].Gap(2,0));g.Put(label,1);
+                var b=shapeCards[k]=Ui.Button(g,()=>session.ChooseShape(k)).Name(Names.Letter[k]+" "+Names.Shape[k]);
                 b.HorizontalContentAlignment=HorizontalAlignment.Stretch;b.VerticalContentAlignment=VerticalAlignment.Stretch;
-                b.Padding=new Thickness(10,12,14,12);b.Margin=new Thickness(6,0,6,0);
+                b.Padding=new Thickness(8,7,8,7);b.Margin=new Thickness(4,0,4,0);
+                Ui.Tip(b,Names.Letter[k]+"  "+Names.Shape[k]+" · "+Names.Subtitle[k]);
                 row.Children.Add(b);
             }
             return row;
@@ -215,7 +220,7 @@ namespace Glow
         UIElement SettingsPanel()
         {
             var panel=Ui.Grid("a,*","*");
-            sections=new Segments(new[]{"外观","拖尾","点击","光晕","通用"},0,i=>{tab=i;inkPage=trailPage=0;BuildOptions();},39,13.5,true);
+            sections=new Segments(new[]{"外观","拖尾","点击","光晕","通用","更新"},0,i=>{tab=i;inkPage=trailPage=0;BuildOptions();},39,13,true);
             panel.Put(sections.Gap(15,15,15,3));
             form.Margin=new Thickness(18,8,14,14);
             scroll.Content=form;scroll.Margin=new Thickness(1,3,4,10);
@@ -266,6 +271,8 @@ namespace Glow
             string text=session.LastError;
             if(string.IsNullOrEmpty(text)){
                 if(session.PreviewOnly)text="离线预览 · 不更改系统指针或保存设置";
+                else if(session.Updates.Stage==UpdateStage.Ready)text="微光 "+session.Updates.NewVersion+" 已下载并校验，可在「更新」中重启安装。";
+                else if(session.Updates.HasNew&&!session.Updates.Busy)text="发现微光 "+session.Updates.NewVersion+"，可在「更新」中查看。";
                 else if(!session.Enabled)text="已还原 Windows 指针，仍可在试用区预览。";
                 else if(session.Excluded)text="当前应用已排除，切换到其他窗口时恢复微光。";
                 else if(session.UsingSystem)text="「"+session.ActiveScene+"」正在使用 Windows 指针，桌面光效已暂停。";

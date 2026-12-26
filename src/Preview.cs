@@ -277,7 +277,7 @@ namespace Glow
                 Reticle(dc,center,r,col);
                 double size=r*1.22;
                 int heroPixels=Math.Min(384,(int)Math.Round(size*dpi));
-                double shift=SelectedRole==Role.Arrow&&options.Shape==0?size*.136:0;
+                double shift=SelectedRole==Role.Arrow&&(options.Shape==0||options.Shape==6)?size*.136:0;
                 double k=PressPage?press.Scale(now):1;
                 var anchor=Roles.Hot(SelectedRole,heroPixels);
                 dc.DrawImage(Picture(heroPixels,index),new Rect(center.X-size/2+shift+(1-k)*anchor.X*size/heroPixels,

@@ -12,9 +12,10 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("微光 · Windows 鼠标指针")]
 [assembly: AssemblyDescription("自定义 Windows 鼠标指针、输入状态颜色和鼠标光效")]
 [assembly: AssemblyCompany("微光")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 [assembly: ComVisible(false)]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Glow
 {
@@ -27,6 +28,7 @@ namespace Glow
         public static int Main(string[] args)
         {
             if(args.Length>=1&&args[0]=="--watch")return RestoreGuard.Watch(args);
+            if(args.Length>=1&&args[0]==UpdateInstaller.Switch&&!UpdateInstaller.WaitForPrevious(args))return 4;
             bool preview=Has(args,"--preview");
             bool restore=Has(args,"--restore");
             bool quit=Has(args,"--quit");
@@ -134,6 +136,7 @@ namespace Glow
         bool listening;
         internal Options S;
         internal readonly bool PreviewOnly;
+        internal readonly Updater Updates;
         internal bool Enabled {get;private set;}
         internal bool Excluded {get;private set;}
         internal bool FullScreen {get;private set;}
@@ -147,6 +150,9 @@ namespace Glow
         internal Session(bool preview)
         {
             PreviewOnly=preview;
+            Updates=new Updater(preview);
+            Updates.Changed+=()=>{if(!Closing){Desk?.ShowUpdateStatus();Status();}};
+            Updates.Notice+=text=>{if(!Closing&&!FullScreen)tray?.NewVersion(text);};
             S=preview?new Options():Store.Load();S.Normalize();Live=S;
             monitor.Interval=TimeSpan.FromMilliseconds(125);
             monitor.Tick+=(sender,e)=>{
@@ -176,7 +182,7 @@ namespace Glow
             Refresh(true);
             if(!minimized||PreviewOnly)Show();
             if(!PreviewOnly){
-                monitor.Start();
+                monitor.Start();Updates.Start();
                 try {
                     listening=true;
                     SystemEvents.DisplaySettingsChanged+=ScreenChanged;
@@ -220,6 +226,24 @@ namespace Glow
             if(!PreviewOnly)Native.SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(Desk).Handle);
             Desk.UpdateStatus();
         }
+        internal void OpenUpdates()
+        {
+            Show();
+            if(Desk!=null&&!Desk.FocusManagerWindow())Desk.GoToUpdates();
+        }
+        internal void RestartUpdated()
+        {
+            if(PreviewOnly||Closing||!Updates.BeginInstall())return;
+            Save();
+            if(dirty){Updates.InstallFailed("设置尚未保存，请修复写入问题后再试。");return;}
+            try{UpdateInstaller.Install(Updates.Candidate,!Enabled);}
+            catch(Exception ex){
+                Updates.InstallFailed(ex is InvalidDataException||ex is InvalidOperationException?ex.Message:
+                    "未能在原目录更新。请检查写入权限，或打开下载目录手动替换。");
+                return;
+            }
+            Shutdown();
+        }
         internal void Hide()
         {
             if(PreviewOnly){Shutdown();return;}
@@ -249,7 +273,7 @@ namespace Glow
         }
         internal void ChooseShape(int index)
         {
-            S.Shape=Options.Bound(index,0,3);Edited();Desk?.SettingsUpdated(true);
+            S.Shape=Options.Bound(index,0,Names.Shape.Length-1);Edited();Desk?.SettingsUpdated(true);
         }
         internal void ChooseScene(string id)
         {
@@ -267,7 +291,7 @@ namespace Glow
             switch(action){
                 case 0:Enable(!Enabled);break;
                 case 1:S.EffectsMuted=!S.EffectsMuted;Edited();Desk?.SettingsUpdated(false);break;
-                case 2:ChangeActive(v=>v.Shape=(v.Shape+1)%4);break;
+                case 2:ChangeActive(v=>v.Shape=(v.Shape+1)%Names.Shape.Length);break;
                 case 3:
                     int i=S.Profiles.FindIndex(v=>v.Id==Live.Selected);
                     ChooseScene(S.Profiles[(i+1)%S.Profiles.Count].Id);break;
@@ -377,7 +401,7 @@ namespace Glow
         public void Dispose()
         {
             if(disposed)return;disposed=true;Closing=true;
-            monitor.Stop();write.Stop();Unsubscribe();hotkeys?.Dispose();
+            monitor.Stop();write.Stop();Updates.Dispose();Unsubscribe();hotkeys?.Dispose();
             try {fx?.Set(null);cursors?.Dispose();}
             finally{
                 fx?.Dispose();Save();tray?.Dispose();

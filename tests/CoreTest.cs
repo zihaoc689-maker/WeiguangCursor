@@ -46,7 +46,7 @@ namespace Glow
             Check(Store.Load().Shape==2,"Corrupt settings recovery");
             File.WriteAllText(Store.PathName,"{\"Shape\":99,\"Size\":-1,\"Chinese\":\"abc\",\"TrailWidth\":-123}");
             var d=Store.Read(Store.PathName);
-            Check(d.Shape==3&&d.Size==16&&d.Chinese=="#FF4050"&&d.TrailWidth==5&&d.ClickMs==330,"Normalize old settings");
+            Check(d.Shape==Names.Shape.Length-1&&d.Size==16&&d.Chinese=="#FF4050"&&d.TrailWidth==5&&d.ClickMs==330,"Normalize old settings");
             Check(d.TrailSmooth==80,"Migrated default for missing smoothing");
             d.TrailSmooth=117;d.Normalize();Check(d.TrailSmooth==100,"Upper smooth bound");
             d.TrailSmooth=-9;d.Normalize();Check(d.TrailSmooth==0,"Lower smooth bound");

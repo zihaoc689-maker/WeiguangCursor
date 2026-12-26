@@ -17,6 +17,7 @@ if(Test-Path -LiteralPath 'assets\Theme.xaml') { $flags+='/resource:assets\Theme
 if ($Test) {
   if ($Test -notmatch '^[a-zA-Z0-9]+$') {throw 'Invalid test name'}
   $flags+=@('/target:exe',"/main:Glow.$Test",'/define:TEST')
+  if ($Test -eq "UiTest") { $flags+='/define:UI_TEST' }
   if ($Test -eq "DesktopTest") { $flags+='/define:DESKTOP_TEST' }
   $files+="tests\$Test.cs"
   if (!$Destination) {$Destination="bin\$Test.exe"}

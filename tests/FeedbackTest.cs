@@ -57,7 +57,7 @@ namespace Glow
         {
             int count=0;
             foreach(int n in new[]{16,25,32,57,96,144})foreach(Role role in Roles.SystemRoles){
-                var a=Codec.Create((int)role%4,n,"#20CE74",role,false,900);
+                var a=Codec.Create((int)role%Names.Shape.Length,n,"#20CE74",role,false,900);
                 var small=FeedbackAssets.Scale(a,75);
                 var large=FeedbackAssets.Scale(a,108);
                 var hidden=FeedbackAssets.Scale(a,0);

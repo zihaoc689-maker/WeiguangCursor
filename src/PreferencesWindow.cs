@@ -200,7 +200,7 @@ namespace Glow
             Add(input.Gap(1,14,0,8));
             Add(Hint("选择场景后，在主窗口调整外形、颜色和光效。输入新名称可复制当前配置，各场景单独保存。"));
             if(S.FindProfile(Options.DemoId)==null&&S.Profiles.Count<Options.MaxProfiles){
-                var button=Ui.Button("试用 1.3 动效",()=>{
+                var button=Ui.Button("试用动效",()=>{
                     var p=S.CreateDemo();
                     if(p==null){Say("场景已达上限。",true);return;}
                     Commit(true);Say("已创建「"+p.Name+"」，其他场景保持不变。");

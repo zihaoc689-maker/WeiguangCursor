@@ -12,15 +12,19 @@ namespace Glow
 
     internal static class Names
     {
-        public static readonly string[] Shape = { "素白", "夜翼", "露珠", "弧光" };
-        public static readonly string[] Subtitle = { "经典斜尾", "深色双翼", "柔和圆角", "镂空线条" };
+        public static readonly string[] Shape = { "素白", "夜翼", "露珠", "弧光", "纸鸢", "墨锋", "像素", "新芽" };
+        public static readonly string[] Subtitle = { "经典斜尾", "深色双翼", "柔和圆角", "镂空线条", "折纸飞翼", "钢笔尖与墨线", "复古阶梯", "双色叶片" };
         public static readonly string[] Input = { "自动", "中文", "英文", "大写锁定", "未识别" };
-        public static readonly string[] Letter = { "A", "B", "C", "D" };
+        public static readonly string[] Letter = { "A", "B", "C", "D", "E", "F", "G", "H" };
         public static readonly string[] FxStyles = { "光带", "星点", "双线" };
         public static readonly string[] ClickStyles = { "涟漪", "柔光", "流弧", "星芒", "花绽", "气泡" };
         public static readonly string[] ClickPaces = { "自然", "舒缓", "轻快" };
         public const string App = "微光";
+#if UI_TEST
+        public const string Id = @"Local\GlowCursor.Windows.Test.";
+#else
         public const string Id = @"Local\GlowCursor.Windows.v1.";
+#endif
         public static string Executable { get { return System.Reflection.Assembly.GetExecutingAssembly().Location; } }
     }
 
@@ -58,7 +62,7 @@ namespace Glow
 
         public void NormalizeLook()
         {
-            Shape=Bound(Shape,0,3); Size=Bound(Size,16,96); FixedMode=Bound(FixedMode,0,3);
+            Shape=Bound(Shape,0,Names.Shape.Length-1); Size=Bound(Size,16,96); FixedMode=Bound(FixedMode,0,3);
             Cycle=Bound(Cycle,400,2400);
             Chinese=Hex(Chinese,"#FF4050"); English=Hex(English,"#3385FF");
             Caps=Hex(Caps,"#20CE74"); Unknown=Hex(Unknown,"#95A4B7");

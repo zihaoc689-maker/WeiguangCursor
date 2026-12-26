@@ -109,7 +109,7 @@ namespace Glow
             Click(w,"性能");Toggle(w,"限制桌面光效帧率");Toggle(w,"空闲时释放光效缓存");
             Slide(w,"帧率上限",75);Slide(w,"空闲时长",11);
             Assert(s.FrameLimit&&s.MaxHz==75&&s.IdleSaver&&s.IdleSeconds==11,"perf settings");Dump(ui,"hub-perf");
-            Click(w,"场景预设");Click(w,"试用 1.3 动效");Assert(s.Selected==Options.DemoId&&s.Flow&&s.Press&&s.Ink(2).Style==4,"try example");
+            Click(w,"场景预设");Click(w,"试用动效");Assert(s.Selected==Options.DemoId&&s.Flow&&s.Press&&s.Ink(2).Style==4,"try example");
             Click(w,"选择场景 · 日常");Assert(!s.Flow&&s.Size==size,"daily untouched by example");
             Click(w,"性能");w.Width=633;w.Height=458;Wait(100);Click(w,"场景预设");Dump(ui,"hub-small");
             Click(w,"完成");Assert(!w.IsVisible,"close hub");

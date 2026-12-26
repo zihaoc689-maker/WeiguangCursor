@@ -62,7 +62,7 @@ namespace Glow
                 var o=new Options();
                 var packs=new List<CursorPack>();var timer=Stopwatch.StartNew();
                 for(int i=0;i<64;i++){
-                    o.Shape=i%4;
+                    o.Shape=i%Names.Shape.Length;
                     var c=new CursorRequest(o,o.Accent((Mode)(i%3+1)),1.5f,true);
                     var pack=CursorPack.Build(c,()=>false);
                     packs.Add(pack);if(packs.Count>5)packs.RemoveAt(0);
@@ -85,5 +85,3 @@ namespace Glow
         }
     }
 }
-
-

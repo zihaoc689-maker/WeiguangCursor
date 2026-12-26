@@ -68,8 +68,8 @@ namespace Glow
             using(var c=new CursorService(e=>{fault=e;done.Set();},n=>{applied=n;done.Set();})){
                 try{
                     var watch=Stopwatch.StartNew();
-                    foreach(int idx in new[]{0,1,2,3}){
-                        o.Shape=idx;o.Size=new[]{32,24,40,48}[idx];
+                    for(int idx=0;idx<Names.Shape.Length;idx++){
+                        o.Shape=idx;o.Size=new[]{32,24,40,48}[idx%4];
                         o.Animations=idx!=3;
                         var request=new CursorRequest(o,o.Accent((Mode)(1+idx%3)),1.5f,true);
                         IntPtr expected=Codec.Create(idx,request.Size,request.Rgb,Role.Arrow,request.Animated,request.Cycle).Open();
@@ -85,7 +85,7 @@ namespace Glow
                         } finally{Native.DestroyCursor(expected);}
                     }
                     for(int i=0;i<55;i++){
-                        o.Size=18+i;o.Shape=i%4;
+                        o.Size=18+i;o.Shape=i%Names.Shape.Length;
                         c.Change(new CursorRequest(o,o.Chinese,1,true));
                     }
                 }
@@ -195,9 +195,3 @@ namespace Glow
         }
     }
 }
-
-
-
-
-
-
