@@ -17,7 +17,7 @@ namespace Glow
                     new GitHubFeed().Download(old,null,cts.Token);
                 path=old.FileName;
             }
-            Check(old.Matches(path),"verified official 1.4 EXE");
+            Check(old.Matches(path),"verified official 1.5 EXE");
             Directory.CreateDirectory(Maintenance.Archive);
             string backup=Path.Combine(Maintenance.Archive,"WeiguangCursor-"+Guid.NewGuid().ToString("N")+".bak");
             File.Copy(path,backup);Check(Maintenance.Previous()==backup,"archive");
@@ -48,7 +48,7 @@ namespace Glow
             string temp=Path.Combine(old.DirectoryName,"download-"+Guid.NewGuid().ToString("N")+".partial");
             File.WriteAllText(temp,"incomplete");
             string unknown=Path.Combine(old.DirectoryName,"keep.txt");File.WriteAllText(unknown,"user");
-            string other=Path.Combine(Maintenance.Cache,"v1.5.0",Release.Asset);Directory.CreateDirectory(Path.GetDirectoryName(other));
+            string other=Path.Combine(Maintenance.Cache,"v1.6.0",Release.Asset);Directory.CreateDirectory(Path.GetDirectoryName(other));
             File.Copy(Names.Executable,other);
             Check(Maintenance.Removable(other).Count==0,"running/ready/previous and live download retained");
             File.SetLastWriteTimeUtc(temp,DateTime.UtcNow.AddDays(-1));
@@ -59,7 +59,7 @@ namespace Glow
         [STAThread]public static int Main(string[] args){
             try{
                 Store.Root=Path.GetFullPath("bin/rollback-"+Guid.NewGuid().ToString("N"));
-                if(args.Length!=1)throw new ArgumentException("Supply the official 1.4.0 EXE or --github.");
+                if(args.Length!=1)throw new ArgumentException("Supply the official 1.5.0 EXE or --github.");
                 Run(args[0]);Console.WriteLine("PASS "+n);return 0;
             }catch(Exception e){Console.Error.WriteLine(e);return 1;}
         }

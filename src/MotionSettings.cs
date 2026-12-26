@@ -120,7 +120,7 @@ namespace Glow
                 Toggle("显示滚动方向",o.WheelDirection,v=>o.WheelDirection=v);
                 Range("最短间隔",o.WheelGap,25,400,1,"ms",v=>o.WheelGap=v,reset:Defaults.WheelGap);
                 TipText("此处控制转动滚轮的光效。按下滚轮后的图标在「中键滚动」设置。");
-                Shortcuts(PanPage);
+                Link(PanPage,"设置浏览器免扩展滚动");
             }
             Divider(true);
             var grid=new UniformGrid{Rows=2,Columns=5,Height=120};

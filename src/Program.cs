@@ -12,8 +12,8 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("微光 · Windows 鼠标指针")]
 [assembly: AssemblyDescription("自定义 Windows 鼠标指针、输入状态颜色和鼠标光效")]
 [assembly: AssemblyCompany("微光")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 [assembly: ComVisible(false)]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
@@ -32,6 +32,7 @@ namespace Glow
             bool preview=Has(args,"--preview");
             bool restore=Has(args,"--restore");
             bool quit=Has(args,"--quit");
+            if(!preview&&!restore&&!quit&&!Has(args,"--tray")&&!BrowserUpgrade.FinishPreview())return 0;
             var sessionKey=Names.Id+"Instance";
             bool acquired;
             using(var mutex=new Mutex(true,preview?null:sessionKey,out acquired)){
@@ -158,7 +159,9 @@ namespace Glow
             Updates=new Updater(preview);
             Updates.Changed+=()=>{if(!Closing){Desk?.ShowUpdateStatus();Status();}};
             Updates.Notice+=text=>{if(!Closing&&!FullScreen)tray?.NewVersion(text);};
-            S=preview?new Options():Store.Load();S.Normalize();Live=S;History=new EditHistory(S);
+            S=preview?new Options():Store.Load();
+            if(!preview&&BrowserUpgrade.Merge(S))dirty=true;
+            S.Normalize();Live=S;History=new EditHistory(S);
             monitor.Interval=TimeSpan.FromMilliseconds(125);
             monitor.Tick+=(sender,e)=>{
                 if(quit!=null&&quit.WaitOne(0)){Shutdown();return;}
@@ -185,6 +188,7 @@ namespace Glow
             }
             Enabled=!PreviewOnly&&!paused;
             ready=true;allowMotion=Native.MotionAllowed();
+            if(dirty)Save();
             Refresh(true);
             if(!minimized||PreviewOnly)Show();
             if(!PreviewOnly){
@@ -225,7 +229,6 @@ namespace Glow
         {
             if(Closing)return;
             if(Desk==null)Desk=new WindowDesk(this);
-            if(Desk.FocusManagerWindow())return;
             if(!Desk.IsVisible)Desk.Show();
             if(Desk.WindowState==WindowState.Minimized)Desk.WindowState=WindowState.Normal;
             Desk.Activate();
@@ -235,7 +238,7 @@ namespace Glow
         internal void OpenUpdates()
         {
             Show();
-            if(Desk!=null&&!Desk.FocusManagerWindow())Desk.GoToUpdates();
+            Desk?.GoToUpdates();
         }
         internal void RestartUpdated()
         {
@@ -400,10 +403,11 @@ namespace Glow
             }
             if(changes||edits||force)Status();
         }
+        internal bool Saving {get{return dirty;}}
         void Save()
         {
             write.Stop();if(!dirty||PreviewOnly)return;
-            try{Store.Save(S);dirty=false;}
+            try{Store.Save(S);dirty=false;if(LastError?.StartsWith("设置未保存")==true)LastError=null;Status();}
             catch(Exception ex){LastError="设置未保存 · "+ex.Message;Status();}
         }
         internal void Shutdown()

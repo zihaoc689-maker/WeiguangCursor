@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace Glow
 {
-    internal sealed partial class PreferencesWindow
+    internal sealed partial class PreferencesEditor
     {
         string pendingName="",pendingTarget="";
         Button TargetChoice(string selected,string label,Action<string> set)
@@ -42,14 +42,14 @@ namespace Glow
         void Applications()
         {
             Add(Card(Switch("按前台应用自动切换场景",S.AutoRules,v=>S.AutoRules=v,true),
-                Hint("离开应用后回到手动选择的场景。「通用」中的排除应用始终优先。")));
+                Hint("离开应用后回到手动选择的场景。排除列表始终优先。")));
             if(S.FindProfile(pendingTarget)==null)pendingTarget=S.Selected;
             var exe=Entry("应用进程名",300);
             exe.Text=pendingName;
             exe.TextChanged+=(s,e)=>pendingName=exe.Text;
             var file=Ui.Button("选择程序",()=>{
                 var dialog=new OpenFileDialog{Title="选择应用程序",Filter="应用程序 (*.exe)|*.exe"};
-                if(dialog.ShowDialog(this)==true)exe.Text=AppRule.Key(dialog.FileName)+".exe";
+                if(dialog.ShowDialog(host)==true)exe.Text=AppRule.Key(dialog.FileName)+".exe";
             });
             var target=TargetChoice(pendingTarget,"应用目标场景",v=>pendingTarget=v);
             var save=Ui.Primary("保存规则",()=>{

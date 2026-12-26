@@ -1,94 +1,70 @@
-<p align="center"><img src="docs/media/brand.png" width="76" alt="微光图标"></p>
+<p align="center"><img src="docs/media/brand.png" width="72" alt="微光"></p>
 
 <h1 align="center">微光 · WeiguangCursor</h1>
 
-<p align="center">一眼看清输入状态。中文红、英文蓝、大写锁定绿，三种颜色都由你定。</p>
+<p align="center">Windows 指针与光效工具。中文红、英文蓝、大写锁定绿，颜色都能自定义。</p>
 
 <p align="center">
-  <a href="https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.5.0/WeiguangCursor.exe"><b>下载 Windows 程序</b></a> &nbsp; · &nbsp;
-  <a href="https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.5.0/WeiguangCursor-1.5.0-portable.zip">便携包与中文说明</a> &nbsp; · &nbsp;
-  <a href="https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.5.0/WeiguangCursor-1.5.0-cursors.zip">独立指针包</a> &nbsp; · &nbsp;
-  <a href="https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.5.0/WeiguangCursor-1.5.0.mp4">36 秒宣传片</a> &nbsp; · &nbsp;
-  <a href="https://github.com/zihaoc689-maker/WeiguangCursor/releases/tag/v1.5.0">1.5.0 发布说明</a>
+  <a href="https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.6.0/WeiguangCursor.exe"><b>下载 Windows 程序</b></a> &nbsp; · &nbsp;
+  <a href="https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.6.0/WeiguangCursor-1.6.0-portable.zip">便携包与中文说明</a> &nbsp; · &nbsp;
+  <a href="https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.6.0/WeiguangCursor-1.6.0-cursors.zip">独立指针包</a> &nbsp; · &nbsp;
+  <a href="https://github.com/zihaoc689-maker/WeiguangCursor/releases/tag/v1.6.0">1.6.0 发布说明</a>
 </p>
 
-<p align="center"><img src="docs/media/cursors.gif" width="1060" alt="八款指针的箭头、忙碌动画、文本、链接、帮助、移动与缩放，依次显示三种输入状态配色"></p>
+![微光 1.6 的设置窗口，左侧功能导航，中间八款指针，右侧实时试用](docs/media/window.png)
 
-## 微光 1.5.0
+## 微光 1.6
 
-把日常使用的素白箭头、墨锋忙碌动画和夜翼文本指针放在同一套方案里。每种状态都能单独调大小，动画状态还可设周期。打开 **外观 → 状态混搭**，在左下角选状态，再从顶部八张卡片里挑选外形。
+在左侧选功能，在上方切换分组。调指针和光效时，右侧画布会实时预览。点画布右上角可放大，按 Esc 收起。管理场景、快捷键与更新时，整块窗口用来显示设置。
 
-[八款外形与 136 个状态](docs/media/all.png) · [下载 408 个 CUR / ANI 文件](https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.5.0/WeiguangCursor-1.5.0-cursors.zip) · [更新记录](https://github.com/zihaoc689-maker/WeiguangCursor/releases/tag/v1.5.0)
+- **首次运行**　Windows 10 / 11，.NET Framework 4.8。下载单文件程序并双击运行，无需管理员权限。默认使用 A 素白，关闭窗口后在托盘运行。
+- **换款与配色**　在「指针外观」选外形，点「输入配色」调整中文、英文和大写色。试用区下方的颜色切换只影响预览。
+- **查找与收藏**　按 Ctrl + F 搜索。点右上方星标收藏常用页面。Ctrl + Z 撤销，Ctrl + Y 重做，按住对比键查看调整前的效果。
 
-![素白指针、三种输入配色与外观设置](docs/media/window.png)
+## 中键滚动，无需浏览器扩展
 
-## 按下滚轮，查看滚动方向
+1. 打开 **中键滚动 → 滚动方式**，开启 **浏览器免扩展滚动**，选择 Chrome、Edge 或两者。若已安装旧版滚动扩展，请先停用并刷新网页。
+2. 在可滚动网页的空白处稍停，按下滚轮。向上或向下移动鼠标，离中心越远滚动越快。回到静止区可停住，单击、转动滚轮或按 Esc 退出。
+3. 在「标记外观」选择八种样式，单独调整颜色、大小、亮度与呼吸动画。智能、按住、点按三种触发方式和横向滚动可单独设置。
 
-![八款中键自动滚动标记，在静止、向上和向下之间切换](docs/media/scroll.gif)
+![浏览器免扩展滚动与触发方式](docs/media/pan.png)
 
-**桌面标记**　在 **外观 → 中键滚动** 点「播放演示」即可试用。打开「桌面中键标记」后，微光会在支持自动滚动的应用中标出起点和方向。可设颜色、大小、亮度、静止区、横向识别和呼吸周期。智能识别不生效时，可选按住或点按。再次点击、按 Esc 或转动滚轮即可退出标记。
+这项功能在新配置中默认关闭。开启后，微光仅在所选浏览器位于前台时判断控件类型和可滚动方向，在符合条件的区域处理实体中键。无需修改浏览器、注入代码或读取网页正文。链接、输入框、按钮、标签栏等尽量保留原有操作。页面尚未就绪、特殊滚动容器或控件无法识别时，可能沿用浏览器原行为。
 
-[Windows 的系统指针列表](https://learn.microsoft.com/zh-cn/windows/win32/api/winuser/nf-winuser-setsystemcursor)没有统一的自动滚动角色。[Chromium 在浏览器内处理滚动状态](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/page/autoscroll_controller.cc)。桌面标记是鼠标可穿透的辅助图层，应用自己的图标可能仍然可见，实际滚动由应用控制。
-
-**Chrome / Edge 网页扩展**　在普通可滚动网页中替换完整标记，并控制滚动速度。扩展独立运行，使用时建议关闭桌面标记。
-
-1. 在中键设置里点「导出扩展」带出预览参数，或[下载默认扩展 ZIP](https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.5.0/WeiguangCursor-1.5.0-scroll.zip)。解压到固定文件夹。
-2. 打开 `chrome://extensions` 或 `edge://extensions`，按需开启开发者模式，选择「加载已解压的扩展程序」，选中包含 `manifest.json` 的文件夹。
-3. 刷新普通网页，在空白处按中键后上下移动。离中心越远，滚动越快。用扩展弹窗调整样式和速度。链接、表单等保留原操作。内置 PDF、浏览器设置和受限制页面不适用。
-
-扩展仅在本地保存选项，不联网，不读取输入法，也不自动同步桌面参数。中键单击波纹、转动滚轮的光效和按下滚轮后的标记有各自的开关。
+「兼容选项」里的桌面中键标记用于其他应用，只辅助显示，原图标可能同时出现。旧版扩展仍可按需导出。中键单击波纹、滚轮光效和自动滚动分别控制。
 
 <details>
-<summary>查看中键设置、外形混搭和浅色界面</summary>
+<summary>查看八款中键标记、混搭和浅色界面</summary>
 
-![中键标记与导出扩展入口](docs/media/pan.png)
-![选择忙碌指针的外形、大小和周期](docs/media/mix.png)
-![浅色主题下的微光设置](docs/media/light.png)
+![八款中键标记随方向变化](docs/media/scroll.gif)
+![为忙碌状态单独选款](docs/media/mix.png)
+![微光浅色界面](docs/media/light.png)
 
 </details>
 
-## 光效与设置
+## 八款指针与鼠标光效
 
-![三色拖尾、左键涟漪、中键花绽与右键流弧](docs/media/effects.gif)
+![八款外形和输入状态配色](docs/media/cursors.gif)
 
-| 入口 | 可调整的内容 |
+| 位置 | 可以调整 |
 | --- | --- |
-| 外观 | 八套外形、三色自动切换、自定义未识别颜色、五套主题和独立场景导入导出 |
-| 拖尾 | 光带、双线、星点、极光、彗星、水墨、萤火。调整三段粗细和亮度，按需开启停止时收尾、转向减弱、拖动减淡与颜色过渡 |
-| 点击 | 十款样式，新增水镜、星环、引力、脉冲。左中右键、双击、长按、滚轮分别调色、调速或关闭 |
-| 光晕 | 常亮或渐隐，双击 Ctrl 定位，演示时单独启用聚光、十字引导与点击强调 |
-| 通用 | 开机自启动、快捷键、应用规则与排除、多屏设置、输入淡化、全屏还原、帧率和电池策略 |
-| 界面 | 简洁或高级、深色或浅色、可选托盘快捷面板。Ctrl + F 搜索，Ctrl + Z / Y 撤销或重做，右击滑杆还原单项 |
-| 更新 | 自动检查、下载、提醒分别开关。查看新版说明、清理缓存或回退到 1.4.0 |
+| 指针外观 | 八款外形、17 种状态、指针混搭、大小和动画，导入或导出主题 |
+| 移动拖尾 | 光带、星点、双线、极光、彗星、水墨、萤火，支持平滑、渐隐、速度适配与三色流光 |
+| 点击光效 | 十款波纹，左中右键独立参数，按压、回弹、双击、长按与滚轮反馈 |
+| 光晕与定位 | 跟随光晕、连按两次 Ctrl 定位、录屏聚光、十字引导和点击强调 |
+| 场景与应用 | 场景预设、应用规则、排除列表、静止隐藏、全屏保护和全局快捷键 |
+| 通用设置 | 开机自启、深浅主题、托盘面板、识别间隔、多屏缩放、节能与配置导出 |
+| 版本更新 | 自动检查、下载和提醒，清理缓存或回退到 1.5.0 |
 
-1.5.0 同时包含原计划在 1.4.1 交付的改进，涉及高速拖尾绘制、精细模式切换、输入状态响应和预览刷新。新手势和桌面中键标记默认关闭。可先在左侧试用区体验，再决定是否启用。
+[全部外形与状态](docs/media/all.png) · [拖尾与点击示例](docs/media/effects.gif) · [场景管理](docs/media/scenes.png) · [更新界面](docs/media/update.png)
 
-## 使用与升级
+## 升级与还原
 
-适用 Windows 10 / 11，需要 .NET Framework 4.8 或更高版本。运行 **WeiguangCursor.exe** 或解压便携包后运行 **微光.exe**，无需管理员权限。默认 A 素白。关闭设置后在托盘运行，右击托盘选「退出并还原指针」即可恢复。
+- 已有 1.4 或 1.5 的用户可以在更新页检查并下载新版，确认后重启安装。手动升级请先从托盘退出旧版，用新版替换原 EXE，保留原文件名与位置。
+- 设置位于 `%LOCALAPPDATA%\WeiguangCursor`。首次保存旧版配置前保留 `settings.before-1.6.json`。用过中键体验版时，首次升级会接续较新的中键设置，其他选项沿用正式版。原体验版副本保留。
+- 自动检查默认每天访问项目的 GitHub Releases。检查、下载和通知可分别关闭。下载会核对文件大小、SHA-256 和程序版本，经用户确认才会安装。程序未做代码签名，可核对 [SHA-256 校验表](https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.6.0/SHA256SUMS.txt)。
+- 右击托盘图标，选「退出并还原指针」恢复 Windows 指针。运行 `.\WeiguangCursor.exe --preview` 可离线预览，使用 `--restore` 可请求还原。应用自绘指针、受保护窗口、部分输入法和远程桌面可能限制功能。
 
-- 从 **1.4** 升级可在「更新」里检查新版，确认后重启安装。手动升级时先退出旧版，将新程序放回原路径并保留原文件名，沿用现有开机启动项。
-- 设置保存在 `%LOCALAPPDATA%\WeiguangCursor`。首次保存旧配置时会保留 `settings.before-1.5.json`。主题导入会新建场景。切回原场景即可恢复原来的外观。
-- 默认每天向项目的 GitHub Releases 检查正式版，校验下载后需要用户确认才安装。关闭自动检查、自动下载后仍可手动检查。检查更新不会上传配置或键入内容。
-- 程序未做代码签名，可用 [SHA-256 校验表](https://github.com/zihaoc689-maker/WeiguangCursor/releases/download/v1.5.0/SHA256SUMS.txt) 核对文件。历史版本保留在 [v1.4.0](https://github.com/zihaoc689-maker/WeiguangCursor/releases/tag/v1.4.0) 和 [v1.3.0](https://github.com/zihaoc689-maker/WeiguangCursor/releases/tag/v1.3.0)。
-- 在程序目录中运行 `.\WeiguangCursor.exe --preview` 仅查看界面，不改系统指针、不写设置、不检查更新。意外中止后可用 `--restore` 还原。自绘指针的应用、部分输入法、受保护窗口和远程桌面可能限制功能。
+[使用说明](使用说明.txt) · [构建与测试](BUILD.md) · [v1.5.0](https://github.com/zihaoc689-maker/WeiguangCursor/releases/tag/v1.5.0) · [v1.4.0](https://github.com/zihaoc689-maker/WeiguangCursor/releases/tag/v1.4.0) · [v1.3.0](https://github.com/zihaoc689-maker/WeiguangCursor/releases/tag/v1.3.0)
 
-<details>
-<summary>查看更新页</summary>
-
-![更新偏好和当前版本](docs/media/update.png)
-
-</details>
-
-## 文档与构建
-
-[完整使用说明](使用说明.txt) · [源码结构、发布约定与测试](BUILD.md)
-
-使用 C#、WPF 和 Win32 编写。在装有 Visual Studio Build Tools 的 Windows 上可运行以下命令。
-
-```powershell
-.\build.ps1 -Destination 'bin\微光.exe'
-& '.\bin\微光.exe' --preview
-```
-
-**English** · A Windows cursor app with eight designs, per-role customization, input-mode colors, adaptive trails and an optional middle-click scrolling extension for Chrome and Edge. Simplified Chinese interface. [Download v1.5.0](https://github.com/zihaoc689-maker/WeiguangCursor/releases/tag/v1.5.0).
+**English** · A portable Windows cursor app with eight designs, input-mode colors, animated effects and optional extension-free middle-click scrolling in Chrome and Edge. Simplified Chinese interface. [Download v1.6.0](https://github.com/zihaoc689-maker/WeiguangCursor/releases/tag/v1.6.0).

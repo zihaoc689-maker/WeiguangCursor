@@ -16,9 +16,6 @@ namespace Glow
         Border gradientBar;
         void TrailOptions(Options o)
         {
-            var pages=new Segments(new[]{"基础","自适应","渐变与流光"},trailPage,i=>{trailPage=i;BuildOptions();},35,12.5);
-            Add(pages.Gap(0,1,0,6));
-            if(trailPage==0)Link(StrokePage,"拖动、转向与衰减曲线");
             if(trailPage==1){
                 ToggleReset("自适应拖尾",o.Adaptive,v=>o.Adaptive=v,"恢复默认",()=>InPageReset(()=>{
                     var d=new Options();o.Adaptive=false;o.SlowLength=d.SlowLength;o.SlowLight=d.SlowLight;

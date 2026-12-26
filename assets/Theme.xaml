@@ -4,13 +4,13 @@
     <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
     <Setter Property="TextOptions.TextRenderingMode" Value="ClearType"/>
     <Setter Property="UseLayoutRounding" Value="True"/>
-    <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI"/>
-    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI, Microsoft YaHei"/>
+    <Setter Property="FontSize" Value="13.5"/>
     <Setter Property="Background" Value="#0B111B"/>
     <Setter Property="Foreground" Value="#F0F4FA"/>
   </Style>
   <Style TargetType="Button">
-    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="FontSize" Value="13.5"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Foreground" Value="#CED8E7"/>
     <Setter Property="Background" Value="#1F2A3A"/>
@@ -33,7 +33,7 @@
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Background" Value="#14E2F5FF"/></Trigger>
             <Trigger Property="IsPressed" Value="True"><Setter TargetName="hover" Property="Background" Value="#30000000"/></Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="surface" Property="BorderBrush" Value="#76BDFF"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="surface" Property="BorderBrush" Value="#52DEBD"/></Trigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -76,7 +76,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="RepeatButton">
           <Grid Height="22" Background="Transparent">
-            <Border Background="{TemplateBinding Background}" Height="4" VerticalAlignment="Center" CornerRadius="2"/>
+            <Border Background="{TemplateBinding Background}" Height="3" VerticalAlignment="Center" CornerRadius="2"/>
           </Grid>
         </ControlTemplate>
       </Setter.Value>
@@ -99,7 +99,7 @@
                 <Thumb Width="16" Height="20" Cursor="Hand" Focusable="False">
                   <Thumb.Template><ControlTemplate TargetType="Thumb">
                     <Grid Width="16" Height="20" Background="Transparent">
-                      <Ellipse Height="14" Width="14" Fill="#E8FDF8" Stroke="#65E5C9" StrokeThickness="2"/>
+                      <Ellipse Height="14" Width="14" Fill="#FFFFFF" Stroke="#65E5C9" StrokeThickness="2.4"/>
                     </Grid>
                   </ControlTemplate></Thumb.Template>
                 </Thumb>
@@ -146,7 +146,7 @@
             <Track.Thumb>
               <Thumb>
                 <Thumb.Template><ControlTemplate TargetType="Thumb">
-                  <Border Background="#46546B" Margin="3,0,1,0" CornerRadius="4" MinHeight="14"/>
+                  <Border Background="#46546B" Width="4" HorizontalAlignment="Center" Margin="0,2" CornerRadius="2" MinHeight="14"/>
                 </ControlTemplate></Thumb.Template>
               </Thumb>
             </Track.Thumb>

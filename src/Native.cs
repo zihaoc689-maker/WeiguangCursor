@@ -78,7 +78,11 @@ namespace Glow
 
         [DllImport("user32.dll",SetLastError=true)] internal static extern bool GetCursorPos(out Pt point);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] internal static extern IntPtr LoadCursor(IntPtr mod,IntPtr id);
+#if WEB_DESKTOP_TEST
+        internal static IntPtr GetForegroundWindow(){return DesktopTest.Focus;}
+#else
         [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
+#endif
         [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint process);
         [DllImport("user32.dll")] internal static extern bool GetGUIThreadInfo(uint tid,ref GUIINFO info);
         [DllImport("user32.dll")] internal static extern IntPtr GetKeyboardLayout(uint tid);

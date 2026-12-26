@@ -70,7 +70,7 @@ namespace Glow
         }
         static void TestHub(Session app)
         {
-            var w=new PreferencesWindow(app,0);Offscreen(w);var ui=(FrameworkElement)w.Content;
+            var w=new WindowDesk(app);Offscreen(w);Click(w,"场景与应用");var ui=(FrameworkElement)w.Content;
             var s=app.S;
             int size=s.Size;
             Dump(ui,"hub-scenes");
@@ -99,20 +99,20 @@ namespace Glow
             Click(w,"删除规则 · application.exe");Assert(s.Match("APPLICATION")=="home","remove rule");
             Click(w,"快捷键");Toggle(w,"启用全局快捷键");
             Toggle(w,"启用快捷键 · 暂停或启用");Toggle(w,"启用快捷键 · 切换场景");
-            w.SaveCombo(3,3,'P');Assert(app.ShortcutError(3)!=null,"duplicate");
-            w.SaveCombo(3,6,'Z');Assert(app.ShortcutError(3)==null&&s.Keys[3].Display()=="Ctrl + Shift + Z","swap");
+            Desc<PreferencesEditor>(w).Single().SaveCombo(3,3,'P');Assert(app.ShortcutError(3)!=null,"duplicate");
+            Desc<PreferencesEditor>(w).Single().SaveCombo(3,6,'Z');Assert(app.ShortcutError(3)==null&&s.Keys[3].Display()=="Ctrl + Shift + Z","swap");
             Dump(ui,"hub-keys");
             Click(w,"恢复默认组合");Assert(s.Keys[3].Key=='S'&&s.Keys[3].Enabled,"combo reset");
-            Click(w,"输入识别");Toggle(w,"自定义识别频率");Toggle(w,"减少输入状态闪烁");
-            Slide(w,"检测间隔",35);Slide(w,"切换确认时间",45);Slide(w,"未识别时保留",680);
+            Click(w,"通用");Click(w,"输入识别");Toggle(w,"自定义常规识别频率");Toggle(w,"减少输入状态闪烁");
+            Slide(w,"检测间隔",35);Slide(w,"切换确认",45);Slide(w,"未知保留",680);
             Assert(s.ProbeMs==35&&s.ConfirmMs==45&&s.HoldUnknown==680,"input settings");Dump(ui,"hub-input");
-            Click(w,"性能");Toggle(w,"限制桌面光效帧率");Toggle(w,"空闲时释放光效缓存");
+            Click(w,"性能与省电");Toggle(w,"限制桌面光效帧率");Toggle(w,"空闲时释放光效缓存");
             Slide(w,"帧率上限",75);Slide(w,"空闲时长",11);
             Assert(s.FrameLimit&&s.MaxHz==75&&s.IdleSaver&&s.IdleSeconds==11,"perf settings");Dump(ui,"hub-perf");
-            Click(w,"场景预设");Click(w,"试用动效");Assert(s.Selected==Options.DemoId&&s.Flow&&s.Press&&s.Ink(2).Style==4,"try example");
+            Click(w,"场景与应用");Click(w,"试用动效");Assert(s.Selected==Options.DemoId&&s.Flow&&s.Press&&s.Ink(2).Style==4,"try example");
             Click(w,"选择场景 · 日常");Assert(!s.Flow&&s.Size==size,"daily untouched by example");
-            Click(w,"性能");w.Width=633;w.Height=458;Wait(100);Click(w,"场景预设");Dump(ui,"hub-small");
-            Click(w,"完成");Assert(!w.IsVisible,"close hub");
+            Click(w,"通用");w.Width=874;w.Height=598;Wait(100);Click(w,"场景与应用");Dump(ui,"hub-small");
+            w.Hide();Assert(!w.IsVisible,"hide integrated hub");
         }
         static void TestPanel(Session app)
         {

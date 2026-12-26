@@ -12,10 +12,10 @@ namespace Glow
 {
     internal static class Maintenance
     {
-        // v1.4.0 is the last released EXE with the same hand-off protocol.
+        // v1.5.0 is the last released EXE with the same hand-off protocol.
         // No unsigned arbitrary sibling backup can be chosen for execution.
-        internal static readonly Release Prior=new Release(new Version(1,4,0),599552,
-            "00c143eb9b28b65ae99897119b4ba6e0095b40f26a5cdfc4e1b3c83c96018857");
+        internal static readonly Release Prior=new Release(new Version(1,5,0),726016,
+            "c5eb2f2b0af7d75dfcdf79396d827dd6dcd99734923c56f6aac4b2942af72783");
         internal static string Cache {get{return Path.Combine(Store.Root,"Updates");}}
         internal static string Archive {get{return Path.Combine(Cache,"Previous");}}
         internal static bool Regular(string path)
@@ -85,7 +85,7 @@ namespace Glow
             if(PreviewOnly||Closing||Updates.Busy)return;
             Save();if(dirty)throw new IOException("设置尚未保存，请检查目录写入权限。");
             if(!Maintenance.Prior.Matches(path)||!Maintenance.Regular(path)||!Maintenance.Regular(Names.Executable))
-                throw new InvalidDataException("无法确认 1.4.0 程序，请重新校验。");
+                throw new InvalidDataException("无法确认 1.5.0 程序，请重新校验。");
             Maintenance.KeepCurrent();
             UpdateInstaller.Swap(Maintenance.Prior,Names.Executable,id=>UpdateInstaller.Launch(id,!Enabled),path);
             Shutdown();
@@ -97,27 +97,30 @@ namespace Glow
         Button rollback,clean;
         TextBlock versionNotes;
         CancellationTokenSource rollbackFetch;
-        const string IncludedChanges="• 八套指针支持逐状态混搭，增加中键滚动标记。\n• 七种拖尾、十种点击样式，新增双击、长按、滚轮。\n• 增加主题库、智能场景、多屏规则、搜索、撤销与浅色界面。";
+        const string IncludedChanges="• 设置改为侧栏导航，支持放大预览与分组查找。\n• Chrome 和 Edge 可直接使用微光中键滚动，无需安装扩展。\n• 保留场景、配色和快捷键，支持从体验版迁移中键设置。";
         void UpdateTools()
         {
-            Divider();Section("版本与缓存");
-            var actions=Ui.Grid("34","*,8,*");
-            rollback=Ui.Button("回退到 1.4.0",()=>Rollback());
-            clean=Ui.Button("清理更新缓存",CleanCache);
-            actions.Put(rollback);actions.Put(clean,0,2);Add(actions);
-            TipText("回退前会备份当前配置。清理保留回退程序、已就绪的更新和所有设置。");
-            versionNotes=Ui.Text("",12,Ui.Dim,false,true);versionNotes.LineHeight=20;
-            Add(versionNotes.Gap(0,4));
+            Section("更新内容");
+            versionNotes=Ui.Text("",13,"#DDE6F2",false,true);versionNotes.LineHeight=25;
+            Add(versionNotes.Gap(0,0,0,6));
+            Divider();
+            rollback=Ui.Button("回退到 1.5.0",Rollback);rollback.MinWidth=122;rollback.Height=35;
+            clean=Ui.Button("清理更新缓存",CleanCache);clean.MinWidth=122;clean.Height=35;
+            void ActionRow(string title,string help,Button button){
+                var text=Ui.Col(Ui.Text(title,14,Ui.Fg,true),Ui.Text(help,12.5,Ui.Dim,false,true).Gap(0,5));
+                Add(Ui.Pair(text.Gap(0,0,18),button).Gap(0,10,0,10));
+            }
+            ActionRow("版本回退","回退前会备份现有配置并校验上一版程序。",rollback);
+            Add(Ui.Line().Gap(0,8,0,8));
+            ActionRow("下载缓存","保留回退程序、已就绪的更新和所有设置。",clean);
         }
         void RefreshTools()
         {
             if(rollback==null)return;
             var u=session.Updates;bool ok=!session.PreviewOnly&&!u.Busy;
             rollback.IsEnabled=ok||rollbackFetch!=null;
-            rollback.Content=rollbackFetch!=null?"取消下载":"回退到 1.4.0";
+            rollback.Content=rollbackFetch!=null?"取消下载":"回退到 1.5.0";
             clean.IsEnabled=ok&&rollbackFetch==null;
-            if(rollbackFetch!=null){updateAction.IsEnabled=false;updateAlt.IsEnabled=false;}
-            else updateAlt.IsEnabled=!session.PreviewOnly;
             versionNotes.Text=string.IsNullOrWhiteSpace(u.Candidate?.Notes)?"本版更新  ·  "+Release.Current+"\n"+IncludedChanges:
                 "新版说明  ·  "+u.NewVersion+"\n"+u.Candidate.Notes;
         }
@@ -128,9 +131,9 @@ namespace Glow
             var old=Maintenance.Prior;
             try{
                 var path=Maintenance.Previous();
-                string verb=path==null?"从官方 GitHub 下载并校验 1.4.0，随后":"使用已校验的本地备份，";
-                if(MessageBox.Show(this,"将"+verb+"替换当前程序并重启。\n\n当前设置会另存到本机 Backups 文件夹。1.4.0 无法识别新增功能，再次保存时可能丢弃这些参数。是否继续？",
-                    "回退到微光 1.4.0",MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
+                string verb=path==null?"从官方 GitHub 下载并校验 1.5.0，随后":"使用已校验的本地备份，";
+                if(MessageBox.Show(this,"将"+verb+"替换当前程序并重启。\n\n当前设置会另存到本机 Backups 文件夹。1.5.0 无法识别新增功能，再次保存时可能丢弃这些参数。是否继续？",
+                    "回退到微光 1.5.0",MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)return;
                 if(path==null){
                     var cancel=rollbackFetch=new CancellationTokenSource(TimeSpan.FromSeconds(120));RefreshTools();
                     try{

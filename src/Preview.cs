@@ -71,7 +71,9 @@ namespace Glow
 
         public void Sleep(bool sleep)
         {
+            if(asleep==sleep)return;
             asleep=sleep;
+            if(sleep)stillSample=null;
             if(sleep){Leave();Stop();Unhook();fxImage=null;frames.Clear();stills.Clear();scene.Release();}
             else Refresh();
         }
@@ -94,6 +96,8 @@ namespace Glow
         }
         void Refresh(bool keepMotion=false)
         {
+            rebuildSample=true;
+            if(SamplePage==0)stillSample=null;
             double scale=VisualTreeHelper.GetDpi(this).DpiScaleX*layoutScale;
             if(scale<=0)scale=1;
             if(scale!=dpi){dpi=scale;frames.Clear();keepMotion=false;}
@@ -229,21 +233,71 @@ namespace Glow
             if(centered)x-=fmt.Width/2;
             dc.DrawText(fmt,new Point(x,y));
         }
-        void Reticle(DrawingContext dc,Point center,double r,string rgb)
+        // A restrained color wash makes the current input color visible even
+        // on families with a tiny accent. It disappears during real pointer use.
+        void Swell(DrawingContext dc,Point center,double r,string rgb)
         {
-            var color=Ui.Color(rgb);
-            Color aura=Color.FromArgb(27,color.R,color.G,color.B);
-            dc.DrawEllipse(new RadialGradientBrush(aura,Color.FromArgb(0,color.R,color.G,color.B)),null,center,r*1.76,r*1.76);
-            var p=new Pen(new SolidColorBrush(Color.FromArgb(60,color.R,color.G,color.B)),1);
-            dc.DrawEllipse(null,p,center,r,r);
-            var small=new Pen(new SolidColorBrush(Color.FromArgb(104,color.R,color.G,color.B)),1.0);
-            var large=new Pen(new SolidColorBrush(Color.FromArgb(179,color.R,color.G,color.B)),1.6);
-            for(int i=0;i<40;i++){
-                double a=Math.PI*2*i/40;
-                Vector v=new Vector(Math.Cos(a),Math.Sin(a));
-                bool main=i%10==0;
-                dc.DrawLine(main?large:small,center+(main?r+2:r-11)*v,center+(main?r+10:r-7)*v);
+            Color color=Ui.Color(rgb);
+            Color Tint(byte opacity){return Color.FromArgb(opacity,color.R,color.G,color.B);}
+            var wash=new RadialGradientBrush(Tint(Back==0?(byte)39:(byte)29),Tint(0));
+            dc.DrawEllipse(wash,null,center,r*1.62,r*1.62);
+            var inner=new Pen(new SolidColorBrush(Tint(50)),1);
+            var outer=new Pen(new SolidColorBrush(Tint(22)),1);
+            dc.DrawEllipse(null,inner,center,r*.88,r*.88);
+            dc.DrawEllipse(null,outer,center,r*1.12,r*1.12);
+        }
+        internal int SamplePage;
+        WriteableBitmap stillSample;
+        Point samplePointer;
+        double sampleSide;
+        bool rebuildSample=true;
+        // Build a single stationary sample through the real renderer. Keeping
+        // it cached lets the panel stay idle while sliders still have feedback.
+        void SceneSample(DrawingContext dc,int index)
+        {
+            double w=ActualWidth,h=ActualHeight;
+            int pw=(int)Math.Ceiling(Math.Min(1600,w*dpi)),ph=(int)Math.Ceiling(Math.Min(1100,h*dpi));
+            if(stillSample==null||stillSample.PixelWidth!=pw||stillSample.PixelHeight!=ph){
+                stillSample=new WriteableBitmap(pw,ph,96,96,PixelFormats.Pbgra32,null);rebuildSample=true;
             }
+            if(rebuildSample){
+                var o=options.VisualCopy();
+                bool path=SamplePage==1;
+                if(path)o.Halo=o.Present=false;
+                else{o.Trail=false;if(SamplePage==2)o.Present=false;else o.Halo=false;}
+                const long end=3600;
+                float zoom=(float)Math.Min(1.8,Math.Min(w,h)/162);
+                if(o.Halo)zoom=(float)Math.Min(zoom,Math.Min(w,h)*.45/(o.HaloRadius+o.HaloGlow+4));
+                var fx=new FxConfig(o,o.Accent(Input),zoom,true);
+                var stamp=new Scene();
+                try{
+                    double x=w*.5,y=h*.49;
+                    if(path){
+                        double span=Math.Min(w*.65,Math.Max(62,o.TrailLength*zoom));
+                        for(int j=0;j<=48;j++){
+                            double t=j/48d;
+                            x=w*.5+(t-.5)*span;
+                            y=h*.5+Math.Min(h*.32,span*.39)*(.5-t+.26*Math.Sin((t-.5)*Math.PI*2));
+                            stamp.Move((float)x,(float)y,end-(long)((1-t)*Math.Min(195,o.TrailMs*.96)),fx);
+                        }
+                    }else stamp.Move((float)x,(float)y,end,fx,false);
+                    samplePointer=new Point(x,y);sampleSide=Math.Max(18,Math.Min(Math.Min(w,h)*.31,o.Size*zoom));
+                    stamp.Measure(end,fx);stillSample.Lock();
+                    try{
+                        using(var bmp=new G.Bitmap(pw,ph,stillSample.BackBufferStride,GI.PixelFormat.Format32bppPArgb,stillSample.BackBuffer))
+                        using(var g=G.Graphics.FromImage(bmp)){
+                            g.Clear(G.Color.Transparent);g.ScaleTransform((float)(pw/w),(float)(ph/h));stamp.Draw(g,end,fx);
+                        }
+                        stillSample.AddDirtyRect(new Int32Rect(0,0,pw,ph));
+                    }finally{stillSample.Unlock();}
+                }finally{stamp.Release();}
+                rebuildSample=false;
+            }
+            dc.DrawImage(stillSample,new Rect(0,0,w,h));
+            int pixels=(int)Math.Round(sampleSide*dpi);
+            var hot=Roles.Hot(SelectedRole,pixels);
+            dc.DrawImage(Picture(pixels,index),new Rect(samplePointer.X-hot.X/dpi,samplePointer.Y-hot.Y/dpi,sampleSide,sampleSide));
+            needsRedraw=false;
         }
         void PaintFx(DrawingContext dc,long now)
         {
@@ -278,7 +332,7 @@ namespace Glow
             string col=options.Accent(Input);
             if(Back==2){
                 dc.PushOpacity(hovered||playing?1:.4);
-                string[] lines={"在文字上试一试指针","移动到段落中，观察箭头尖端、彩色标记和文字的间距。","阅读、选字与调整窗口大小时，点击位置应当始终保持准确。","Try the cursor over text, numbers, and punctuation.","Windows   /   1234567890   /   24 px   32 px   48 px","开启精细模式后，文本选择和准星会自动隐藏拖尾。"};
+                string[] lines=w<475?new[]{"在文字上试一试","文字选择与标点之间的距离。","输入时观察指针的变化。","Letters, numbers and symbols.","Windows   /   1234567890","精细模式会隐藏文字区拖尾。"}:new[]{"在文字上试一试指针","移动到段落中，观察箭头尖端、彩色标记和文字的间距。","阅读、选字与调整窗口大小时，点击位置应当始终保持准确。","Try the cursor over text, numbers, and punctuation.","Windows   /   1234567890   /   24 px   32 px   48 px","开启精细模式后，文本选择和准星会自动隐藏拖尾。"};
                 double startY=Math.Max(6,h/2-95);
                 for(int i=0;i<lines.Length;i++)DrawText(dc,lines[i],24,startY+i*31,i==0?19:14,i==0?"#203047":"#526274");
                 dc.Pop();
@@ -291,12 +345,15 @@ namespace Glow
             lastFrame=index;
             if(ClickPage&&!hovered){DrawClickGallery(dc,now);return;}
             if(SpecialPage>=0&&!hovered&&!playing){SpecialHero(dc,center,h,muted);return;}
+            if(!hovered&&!playing&&SamplePage!=0&&(SamplePage==1?options.Trail:SamplePage==2?options.Halo:options.Present)){
+                SceneSample(dc,index);return;
+            }
             int pixels=options.PixelSize((float)(dpi/layoutScale));
             double side=pixels/dpi;
             if((!playing||PressPage)&&!hovered){
-                double r=Math.Min(104,Math.Max(32,h*.405));
-                Reticle(dc,center,r,col);
-                double size=r*1.22;
+                double r=Math.Min(115,Math.Max(32,Math.Min(w,h)*.349));
+                if(Back!=2)Swell(dc,center,r,col);
+                double size=r*1.13;
                 int heroPixels=Math.Min(384,(int)Math.Round(size*dpi));
                 double shift=SelectedRole==Role.Arrow&&(options.Shape==0||options.Shape==6)?size*.136:0;
                 double k=PressPage?press.Scale(now):1;

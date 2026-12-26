@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "微光 · 中键滚动",
   "description": "在可滚动的普通网页上使用微光中键标记。保留链接、编辑区、播放器和浏览器标签的原操作。",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "minimum_chrome_version": "102",
   "icons": { "128": "mark.png" },
   "action": { "default_title": "调整中键滚动", "default_popup": "popup.html" },

@@ -17,7 +17,7 @@ namespace Glow
         void InitializeGallery()
         {
             gallery.Tick+=(s,e)=>{
-                if(!IsVisible||WindowState==WindowState.Minimized||galleryFrames==null){gallery.Stop();return;}
+                if(!HasShapes||expanded||!IsVisible||WindowState==WindowState.Minimized||galleryFrames==null){gallery.Stop();return;}
                 int n=galleryFrames.GetLength(1);
                 int frame=(int)(Scene.Now%period*n/period);
                 if(galleryIndex==frame)return;
@@ -33,7 +33,7 @@ namespace Glow
         {
             var spec=S.Resolve(role,1,!session.MotionOff);
             int n=Roles.Frames(role,spec.Animated);
-            if(detail==PanPage||n<2||!IsVisible||WindowState==WindowState.Minimized){
+            if(!HasShapes||expanded||detail==PanPage||n<2||!IsVisible||WindowState==WindowState.Minimized){
                 gallery.Stop();
                 if(galleryFrames!=null&&detail!=PanPage)for(int i=0;i<8;i++)shapePics[i].Source=Art.Raster(i,role,col,96);
                 galleryFrames=null;galleryKey=null;return;
@@ -113,10 +113,10 @@ namespace Glow
                 string col=options.PanFollow?options.Accent(Input):options.PanColor;
                 var key=family+col;
                 if(panHeroKey!=key){panHero=PanArt.Raster(family,col,288);panHeroKey=key;}
+                if(Back!=2)Swell(dc,center,side*.77,col);
                 dc.PushOpacity(options.PanPower*.01);
-                dc.DrawImage(panHero,new Rect(center.X-side*.5,center.Y-side*.55,side,side));
+                dc.DrawImage(panHero,new Rect(center.X-side*.5,center.Y-side*.50,side,side));
                 dc.Pop();
-                DrawText(dc,options.PanSize+" px  ·  "+(options.PanMark?"已启用":"桌面标记已关闭"),center.X,center.Y+side*.54,12,muted,true);
             }else{
                 var ink=options.Gesture(id);var style=options.VisualCopy();ink.Apply(style);
                 string col=ink.Follow?options.Accent(Input):ink.Color;

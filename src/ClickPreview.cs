@@ -91,12 +91,17 @@ namespace Glow
                 }
                 double labelY=Math.Min(h-23,y+side*.44);
                 string text=mouseLabels[col]+"  ·  "+(enabled?(options.HasInk(id)?Names.ClickStyles[config.ForButton(id).O.ClickStyle]+" · ":"")+count+" 圈":"已关闭");
-                if(h>85)DrawText(dc,text,x,labelY,12.5,muted,true);
+                if(h>85){
+                    if(w<435&&options.HasInk(id)&&enabled){
+                        DrawText(dc,mouseLabels[col]+" · "+count+" 圈",x,labelY,12,muted,true);
+                        DrawText(dc,Names.ClickStyles[config.ForButton(id).O.ClickStyle],x,labelY+18,11.5,muted,true);
+                    }else DrawText(dc,text,x,labelY,w<320?11.5:12.5,muted,true);
+                }
             }
-            if(h>158){
-                string replay=previewScale>.999f?"原尺寸演示":"演示缩放至 "+(int)Math.Round(100*previewScale)+"%  ·  移入试用区查看原尺寸";
+            if(h>186){
+                string replay=previewScale>.999f?"原尺寸演示":"演示缩放至 "+(int)Math.Round(100*previewScale)+"%";
                 string note=!options.Click?"点击光效已关闭":!any?"请检查按键开关与光效亮度":
-                    reduced?"已跟随系统减少动画":playing?replay:"移入试用区，用鼠标左键、中键或右键试一试";
+                    reduced?"已跟随系统减少动画":playing?replay:"在画布中单击可按原尺寸试用";
                 DrawText(dc,note,w/2,h-22,12,Back==0?"#8FA4BF":"#566D89",true);
             }
             if(playing)PaintFx(dc,now);else needsRedraw=false;

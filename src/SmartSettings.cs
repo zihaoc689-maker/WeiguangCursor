@@ -14,7 +14,7 @@ namespace Glow
         {
             var o=S;
             Choices("界面配色",new[]{"深色","浅色","随系统"},o.DeskTheme,v=>o.DeskTheme=v);
-            Toggle("简洁视图",o.SimpleView,v=>o.SimpleView=v,"保留常用设置。左下角可以随时切换。",true);
+            Toggle("简洁视图",o.SimpleView,v=>o.SimpleView=v,"保留常用设置。也可以用页面顶部的视图按钮切换。",true);
             Toggle("八款外形同步预览状态",o.SyncGallery,v=>o.SyncGallery=v);
             TipText("选中忙碌、移动等状态后，可在八张卡片上同步比较。");
             Divider();
@@ -22,7 +22,7 @@ namespace Glow
             Range("面板宽度",o.PanelWidth,300,460,5,"px",v=>o.PanelWidth=v,false,o.QuickPanel,reset:Defaults.PanelWidth);
             Toggle("关闭窗口时收至托盘",o.CloseToTray,v=>o.CloseToTray=v);
             Divider();
-            TipText("Ctrl + F 查找设置，Ctrl + Z 撤销，Ctrl + Y 重做。右击滑杆可单独恢复默认值。按住底部对比键可查看上一次调整前的预览。");
+            TipText("Ctrl + F 查找设置，Ctrl + Z 撤销，Ctrl + Y 重做。右击滑杆可单独恢复默认值。按住顶部对比键可查看上一次调整前的预览。");
         }
         void SmartSettings()
         {
@@ -141,15 +141,6 @@ namespace Glow
         {
             var o=S;
             switch(tab){
-                case 0:
-                    Shortcuts(ThemePage,MixPage,PanPage);
-                    Range("指针大小",o.Size,16,96,1,"px",v=>o.Size=v,false,true,true,reset:Defaults.Size);
-                    Choices("配色模式",new[]{"自动","中文","英文","大写"},o.FixedMode,v=>{o.FixedMode=v;ResetPreviewMode();});
-                    Swatch("中文输入",o.Chinese,v=>o.Chinese=v);Swatch("英文输入",o.English,v=>o.English=v);
-                    Swatch("大写锁定",o.Caps,v=>o.Caps=v);
-                    Toggle("动画指针",o.Animations,v=>o.Animations=v);
-                    Toggle("跟随各显示器缩放",o.DpiScale,v=>o.DpiScale=v);
-                    Link(LayoutPage,"深浅配色与托盘");break;
                 case 1:
                     Toggle("启用移动拖尾",o.Trail,v=>o.Trail=v);TrailStyles(o);
                     Range("亮度",o.TrailPower,0,100,1,"%",v=>o.TrailPower=v,reset:Defaults.TrailPower);
@@ -158,7 +149,6 @@ namespace Glow
                     Range("平滑度",o.TrailSmooth,0,100,1,"%",v=>o.TrailSmooth=v,reset:Defaults.TrailSmooth);
                     Link(StrokePage,"拖动、转向与衰减");break;
                 case 2:
-                    Shortcuts(GesturePage,PanPage);
                     Toggle("启用点击光效",o.Click,v=>o.Click=v);
                     ClickStyles(o,()=>{},-1);StyleTuning(o.ClickStyle,-1);
                     Range("亮度",o.ClickPower,0,100,1,"%",v=>o.ClickPower=v,reset:Defaults.ClickPower);
@@ -171,13 +161,6 @@ namespace Glow
                     Range("半径",o.HaloRadius,6,130,1,"px",v=>o.HaloRadius=v,reset:Defaults.HaloRadius);
                     Toggle("连按两次 Ctrl 定位指针",o.Locator,v=>o.Locator=v);
                     Link(ShowPage,"录屏与演示");break;
-                default:
-                    Shortcuts(LayoutPage,SmartPage,DisplayPage);Shortcuts(KeyPage,SpeedPage,ThemePage);
-                    Toggle("开机自启动",Store.AutoStart,v=>Store.AutoStart=v,"登录后在托盘运行。",false,!session.PreviewOnly);
-                    Toggle("关闭窗口时收至托盘",o.CloseToTray,v=>o.CloseToTray=v);
-                    Toggle("启用桌面光效",!o.EffectsMuted,v=>o.EffectsMuted=!v);
-                    Toggle("全屏时暂停光效",o.FullScreen,v=>o.FullScreen=v);
-                    Add(Ui.Button("场景、应用规则与快捷键",()=>OpenPreferences(0)).Gap(0,5));break;
             }
             Divider(true);
             Add(Ui.Button("切换到高级设置",ViewMode,true));

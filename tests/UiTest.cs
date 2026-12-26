@@ -139,7 +139,7 @@ namespace Glow
                 }
                 desk.GoToUpdates();Wait(80);Dump(root,"update-offline");
                 if(Get<Button>(desk,"检查更新").IsEnabled||Get<CheckBox>(desk,"自动检查更新").IsEnabled)throw new Exception("preview networking");
-                Click(desk,"外观");Click(desk,"英文");Click(desk,"浅色");Click(desk,"文本选择");Dump(root,"light");
+                Click(desk,"外观");Click(desk,"英文");Click(desk,"浅色");Click(desk,"指针状态");Click(desk,"文本选择");Dump(root,"light");
                 Click(desk,"大写");Click(desk,"正文");Click(desk,"后台工作");Dump(root,"paper");
                 Click(desk,"深色");Click(desk,"普通选择");
                 Click(desk,"播放演示");Wait(470);Dump(root,"demo");Wait(280);Dump(root,"demo2");Click(desk,"停止演示");

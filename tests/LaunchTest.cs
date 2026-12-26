@@ -29,6 +29,37 @@ namespace Glow
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder text,int length);
         delegate bool Callback(IntPtr window,IntPtr context);
         [DllImport("user32.dll",SetLastError=true)]static extern bool EnumDesktopWindows(IntPtr desk,Callback cb,IntPtr state);
+#if WEB_DESKTOP_TEST
+        // Run the fixed local fixture on a new desktop, with separate temporary
+        // browser profiles. Neither the active desktop nor its cursor is used.
+        internal static int BrowserFixture(string node)
+        {
+            node=Path.GetFullPath(node);
+            string script=Path.GetFullPath("tests/browser.test.cjs");
+            if(!File.Exists(script)||!File.Exists(node)||!Path.GetFileName(node).Equals("node.exe",StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Supply the local path to node.exe and run from the repository root.");
+            string name="WeiguangBrowserTest"+Guid.NewGuid().ToString("N");
+            var d=CreateDesktop(name,IntPtr.Zero,IntPtr.Zero,0,0xf01ff,IntPtr.Zero);
+            if(d==IntPtr.Zero)throw new Win32Exception();
+            try{
+                var si=new Startup{cb=Marshal.SizeOf(typeof(Startup)),desktop=name};
+                Info pi;
+                var args=new StringBuilder("\""+node+"\" \""+script+"\" --test");
+                if(!CreateProcess(node,args,IntPtr.Zero,IntPtr.Zero,false,0x08000000,IntPtr.Zero,Path.GetDirectoryName(script),ref si,out pi))
+                    throw new Win32Exception();
+                CloseHandle(pi.thread);
+                try{
+                    using(var p=Process.GetProcessById(pi.id)){
+                        if(!p.WaitForExit(150000))throw new TimeoutException("Browser fixture timed out");
+                        int code;if(!GetExitCodeProcess(pi.process,out code))throw new Win32Exception();
+                        string log=Path.GetFullPath("bin/browser-test.log");
+                        if(File.Exists(log))Console.WriteLine(File.ReadAllText(log));
+                        return code;
+                    }
+                }finally{CloseHandle(pi.process);}
+            }finally{CloseDesktop(d);}
+        }
+#endif
         static int Test(string exe,bool paused)
         {
             if(!File.Exists(exe))throw new FileNotFoundException(exe);
@@ -86,5 +117,3 @@ namespace Glow
         }
     }
 }
-
-

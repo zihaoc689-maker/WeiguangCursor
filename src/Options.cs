@@ -97,6 +97,8 @@ namespace Glow
     internal sealed partial class Options : Look
     {
         public bool CloseToTray=true;
+        // Application-level opt-in. Themes cannot enable input handling.
+        public bool BrowserPan=false,PanChrome=true,PanEdge=true,PanText=true;
         public string Exclusions="";
         public bool Excluded(string exe)
         {
@@ -159,6 +161,10 @@ namespace Glow
                     if(File.Exists(dest)&&!File.Exists(before)&&new FileInfo(dest).Length<=2097152){
                         var old=File.ReadAllText(dest,Encoding.UTF8);
                         if(old.Contains("\"Shape\"")&&!old.Contains("\"PanMark\""))File.Copy(dest,before,false);
+                    }
+                    if(File.Exists(dest)&&!File.Exists(BrowserUpgrade.Backup)&&new FileInfo(dest).Length<=2097152){
+                        var old=File.ReadAllText(dest,Encoding.UTF8);
+                        if(old.Contains("\"Shape\"")&&!old.Contains("\"BrowserPan\""))File.Copy(dest,BrowserUpgrade.Backup,false);
                     }
                 }
                 if(File.Exists(dest)) File.Replace(tmp,dest,path==null?dest+".bak":null,true);

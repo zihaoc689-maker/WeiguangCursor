@@ -24,7 +24,7 @@ namespace Glow
             using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Theme.xaml"))
                 using(var reader=new StreamReader(s)){
                 string xaml=reader.ReadToEnd();
-                if(Light)xaml=System.Text.RegularExpressions.Regex.Replace(xaml,@"#[a-fA-F0-9]{6,8}\b",m=>Tone(m.Value));
+                xaml=System.Text.RegularExpressions.Regex.Replace(xaml,@"#[a-fA-F0-9]{6,8}\b",m=>Tone(m.Value));
                 return (ResourceDictionary)XamlReader.Parse(xaml);
             }
         }
@@ -66,7 +66,7 @@ namespace Glow
             }
             return b;
         }
-        public static TextBlock Text(string s,double size=13,string color=Fg,bool bold=false,bool wrap=false)
+        public static TextBlock Text(string s,double size=13.5,string color=Fg,bool bold=false,bool wrap=false)
         {
             return new TextBlock {Text=s,FontSize=size,Foreground=B(color),VerticalAlignment=VerticalAlignment.Center,
                 FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,TextWrapping=wrap?TextWrapping.Wrap:TextWrapping.NoWrap};

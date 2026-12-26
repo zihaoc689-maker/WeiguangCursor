@@ -8,7 +8,7 @@ if (!$compiler) { throw "Roslyn compiler in Visual Studio Build Tools 2022 or ne
 $runtime=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $wpf=Join-Path $runtime 'WPF'
 $refs=@('mscorlib','System','System.Core','System.Drawing','System.Windows.Forms','System.Xaml','System.Xml','System.Web.Extensions','System.Runtime.Serialization','System.IO.Compression','System.IO.Compression.FileSystem','Microsoft.CSharp') | ForEach-Object { "/reference:$runtime\$_.dll" }
-$refs+=@('WindowsBase','PresentationCore','PresentationFramework','System.Windows.Presentation','UIAutomationTypes','UIAutomationProvider') | ForEach-Object { "/reference:$wpf\$_.dll" }
+$refs+=@('WindowsBase','PresentationCore','PresentationFramework','System.Windows.Presentation','UIAutomationTypes','UIAutomationProvider','UIAutomationClient') | ForEach-Object { "/reference:$wpf\$_.dll" }
 $flags=@('/nologo','/noconfig','/nostdlib+','/langversion:latest','/platform:anycpu','/codepage:65001','/deterministic+','/utf8output','/win32manifest:app.manifest','/warn:4')
 if ($DebugBuild) {$flags+='/debug:portable'} else {$flags+='/optimize+'}
 $files=@(Get-ChildItem -LiteralPath 'src' -Filter '*.cs' | Select-Object -ExpandProperty FullName)
@@ -20,8 +20,9 @@ Get-ChildItem -LiteralPath 'assets\scroll' -File | Sort-Object Name | ForEach-Ob
 if ($Test) {
   if ($Test -notmatch '^[a-zA-Z0-9]+$') {throw 'Invalid test name'}
   $flags+=@('/target:exe',"/main:Glow.$Test",'/define:TEST')
-  if ($Test -in @("UiTest","ModernUiTest")) { $flags+='/define:UI_TEST' }
-  if ($Test -eq "ModernUiTest") { $files+="tests\UiTest.cs" }
+  if ($Test -in @("UiTest","ModernUiTest","WebUiTest","LayoutTest")) { $flags+='/define:UI_TEST' }
+  if ($Test -in @("ModernUiTest","WebUiTest","LayoutTest")) { $files+="tests\UiTest.cs" }
+  if ($Test -eq "WebIntegrationTest") { $flags+='/define:WEB_DESKTOP_TEST,DESKTOP_TEST'; $files+="tests\LaunchTest.cs" }
   if ($Test -eq "DesktopTest") { $flags+='/define:DESKTOP_TEST' }
   $files+="tests\$Test.cs"
   if (!$Destination) {$Destination="bin\$Test.exe"}

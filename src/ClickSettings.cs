@@ -47,7 +47,6 @@ namespace Glow
 
     internal sealed partial class WindowDesk
     {
-        Border roleBox,buttonBox;
         readonly Segments[] buttonCounts=new Segments[3];
         static readonly string[] buttonNames={"左键","右键","中键"};
         static readonly string[] effectTips={
@@ -63,13 +62,7 @@ namespace Glow
         static readonly int[] inkOrder={-1,0,2,1};
         void ClickOptions()
         {
-            var pages=new Segments(new[]{"共用","左键","中键","右键","按压"},inkPage,v=>{
-                inkPage=v;BuildOptions();if(v<4)Stage.ReplayClicks(inkOrder[v]);
-            },35,13);
-            for(int i=0;i<4;i++)pages.Buttons[i].Name((i==0?"共用":buttonNames[inkOrder[i]])+"光效设置");
-            Add(pages.Gap(0,1,0,6));
             if(inkPage==4){PressOptions(S);return;}
-            if(inkPage==0||inkPage==2)Shortcuts(GesturePage,PanPage);
             var id=inkOrder[inkPage];
             var ink=id<0?null:S.Ink(id);
             if(ink==null){
@@ -85,10 +78,10 @@ namespace Glow
                 else Toggle(label+"独立设置",false,v=>ink.Own=v,"为此按键设置单独的点击效果。",true);
                 if(!ink.Own){
                     TipText(label+"正在使用共用样式「"+Names.ClickStyles[S.ClickStyle]+"」。开启后可单独调整颜色、节奏和光效参数。");
-                    if(S.Rings(id)==0)TipText("此按键光效已关闭，可在左侧选择波纹数量。");
+                    if(S.Rings(id)==0)TipText("此按键光效已关闭，可在预览下方选择波纹数量。");
                     return;
                 }
-                if(!S.Click||S.Rings(id)==0)TipText(!S.Click?"请先在「共用」中启用点击光效。":"此按键光效已关闭，可在左侧选择波纹数量。");
+                if(!S.Click||S.Rings(id)==0)TipText(!S.Click?"请先在「共用」中启用点击光效。":"此按键光效已关闭，可在预览下方选择波纹数量。");
             }
             var o=id<0?S:S.ForButton(id);
             Action save=()=>{if(ink!=null)ink.Capture(o);};
@@ -106,7 +99,7 @@ namespace Glow
         }
         void ClickStyles(Options o,Action save,int id)
         {
-            var row=new UniformGrid{Columns=5,Rows=2,Height=122};
+            var row=new UniformGrid{Columns=5,Rows=2,Height=143};
             var choices=new Button[Names.ClickStyles.Length];
             var pics=new Image[choices.Length];var labels=new TextBlock[choices.Length];
             Action update=()=>{
@@ -152,9 +145,7 @@ namespace Glow
         }
         Border ClickButtons()
         {
-            var box=Ui.Grid("34,*","*");
-            box.Put(Ui.Pair(Ui.Text("按键设置",14.5,Ui.Fg,true),Ui.Text("每次点击的波纹数量，可单独关闭",12,Ui.Dim)).Gap(6,0,6,0));
-            var row=new UniformGrid{Columns=3,Rows=1};
+            var row=new StackPanel();
             foreach(int button in new[]{0,2,1}){
                 int n=button;
                 var name=Ui.Row(ButtonMark(n),Ui.Text(buttonNames[n],13.5,Ui.Fg,true).Gap(7));
@@ -167,21 +158,18 @@ namespace Glow
                     string text=buttonNames[n]+(i==0?"关闭光效":" "+i+" 圈");
                     strip.Buttons[i].Name(text);Ui.Tip(strip.Buttons[i],text);
                 }
-                var pair=Ui.Col(name,strip.Gap(0,12));
-                pair.VerticalAlignment=VerticalAlignment.Center;
-                row.Children.Add(Ui.Box(pair,"#111B29","#243246",10,7).Gap(4,5,4,4));
+                var pair=Ui.Grid("40","74,*");pair.Put(name);pair.Put(strip,0,1);
+                row.Children.Add(pair);
             }
-            box.Put(row,1);
-            return Ui.Box(box,Ui.Card,Ui.Border,14,10);
+            return Ui.Box(row.Gap(0,3),null,null);
         }
         void ChangePanel()
         {
             bool active=detail==""&&tab==2&&inkPage!=4;
+            Stage.SamplePage=tab==1?1:tab==3?(detail==ShowPage?3:2):0;
             Stage.Special(detail==PanPage?3:detail==GesturePage?gesture:-1);
             Stage.SetPressPage(detail==""&&tab==2&&inkPage==4);
             if(Stage.ClickPage!=active){Stage.Stop();StopTour();}
-            roleBox.Visibility=active?Visibility.Collapsed:Visibility.Visible;
-            buttonBox.Visibility=active?Visibility.Visible:Visibility.Collapsed;
             for(int n=0;n<3;n++)buttonCounts[n].Select(S.Rings(n));
             Stage.ShowClickPage(active);
             SetPlay(Stage.IsPlaying);

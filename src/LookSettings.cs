@@ -34,7 +34,7 @@ namespace Glow
             reset.FontSize=12;
             Add(Ui.Box(Ui.Pair(Ui.Row(icon,desc.Gap(11)),reset),Ui.Dark,null,10,10).Gap(0,5,0,7));
             Toggle("使用独立设置",v.Enabled&&S.Slot(role)!=null,x=>{Edit().Enabled=x;if(x)S.Mixed=true;},"关闭后保留当前状态的混搭参数。",true);
-            TipText("在左下方选择状态，点顶部任一外形可直接指定款式。");
+            Add(Cards());
             void Set(Action<RoleStyle> edit)
             {
                 S.Mixed=true;var m=Edit();m.Enabled=true;edit(m);
@@ -48,28 +48,53 @@ namespace Glow
                 Toggle("单独指定周期",v.Period>0,x=>Set(m=>m.Period=x?S.Cycle:0),"",true);
                 Range("动画周期",v.Period>0?v.Period:S.Cycle,400,2400,20,"ms",x=>Set(m=>m.Period=x),false,v.Period>0,true,900);
             }else TipText("此状态为静态指针。忙碌、后台工作、链接、移动和帮助可以调整动画。");
-            Divider(true);Toggle("其他页面同步八款预览",S.SyncGallery,x=>S.SyncGallery=x);
+            Divider(true);Toggle("外形页同步预览状态",S.SyncGallery,x=>S.SyncGallery=x);
             Add(Ui.Button("导出当前混搭指针包",ExportCursors).Gap(0,6));
         }
         void PanSettings()
         {
             var o=S;
-            ToggleReset("桌面中键标记",o.PanMark,x=>o.PanMark=x,"导出扩展",ExportScroll,"不拦截原应用的鼠标操作。");
-            TipText("中键启动自动滚动后，移开指针查看方向。顶部八款可单独选择，左侧试用区可直接按中键。");
-            Choices("触发方式",new[]{"智能识别","按住","点按"},o.PanMode,x=>{o.PanMode=x;BuildOptions(true);});
-            if(o.PanMode==0)TipText("识别到应用自有光标时显示，原图标可能仍可见。需要完整替换网页标记时，请使用下方扩展。");
-            else TipText(o.PanMode==1?"按住中键显示，松开即隐藏。":"再次点击、滚轮或 Esc 结束。桌面仅增加标记，不代替应用滚动。");
-            Toggle("外形跟随整套",o.PanFamily<0,x=>o.PanFamily=x?-1:o.Shape,"",true);
-            Follow("中键",o.PanFollow,v=>o.PanFollow=v,o.PanColor,v=>o.PanColor=v);
-            Range("标记大小",o.PanSize,24,96,1,"px",v=>o.PanSize=v,reset:Defaults.PanSize);
-            Range("亮度",o.PanPower,5,100,1,"%",v=>o.PanPower=v,reset:Defaults.PanPower);
-            Range("静止区",o.PanDeadzone,4,40,1,"px",v=>o.PanDeadzone=v,reset:Defaults.PanDeadzone);
-            Toggle("识别横向滚动",o.PanHorizontal,v=>o.PanHorizontal=v);
-            Toggle("呼吸动画",o.PanAnimated,v=>o.PanAnimated=v,"",true);
-            Range("呼吸周期",o.PanPeriod,350,2800,10,"ms",v=>o.PanPeriod=v,false,o.PanAnimated,reset:Defaults.PanPeriod);
-            Divider();Section("Chrome / Edge 扩展");
-            Range("网页速度",o.PanSpeed,10,260,5,"%",v=>o.PanSpeed=v,reset:Defaults.PanSpeed);
-            TipText("扩展可独立使用，采用当前预览色。解压后到浏览器扩展页开启开发者模式，加载解压缩的扩展，再刷新网页。安装后可在扩展中调整。");
+            if(panPart==0){
+                DescriptionToggle("浏览器免扩展滚动","让微光接管可滚动网页的中键操作。",o.BrowserPan,v=>o.BrowserPan=v,true);
+                if(o.BrowserPan){
+                    Add(Ui.Line().Gap(0,7,0,4));
+                    var first=Toggle("Chrome",o.PanChrome,v=>o.PanChrome=v,"仅当前台窗口是 Chrome 时使用。",true);
+                    var second=Toggle("Edge",o.PanEdge,v=>o.PanEdge=v,"仅当前台窗口是 Edge 时使用。",true);
+                    group.Children.Remove(first);group.Children.Remove(second);
+                    var apps=Ui.Grid("43","*,30,*");apps.Put(first);apps.Put(second,0,2);Add(apps);
+                    if(!o.PanChrome&&!o.PanEdge)TipText("请至少开启一款浏览器。");
+                    Toggle("普通正文也可触发",o.PanText,v=>o.PanText=v,"关闭后，仅在普通箭头区域尝试接管。");
+                    Range("滚动速度",o.PanSpeed,10,260,5,"%",v=>o.PanSpeed=v,reset:Defaults.PanSpeed);
+                    if(o.EffectsMuted)TipText("桌面光效已关闭。在「通用设置」中开启后生效。");
+                    else if(session.MotionOff)TipText("已跟随系统减少动画，桌面滚动暂时停用。");
+                    else TipText("在网页空白处稍停，按中键后移动鼠标。单击、滚轮或 Esc 可退出。");
+                }else TipText("支持 Chrome 和 Edge。链接、输入框和标签栏保留原有操作。");
+                Divider();Section("操作方式");
+                Choices("触发方式",new[]{"智能识别","按住","点按"},o.PanMode,x=>{o.PanMode=x;BuildOptions(true);});
+                TipText(o.PanMode==1?"按住中键并移动，松开结束。":o.PanMode==2?"轻按中键开始滚动，再按一次结束。":"轻按后可松手滚动。按住并移开时，松手即结束。");
+                Toggle("识别横向滚动",o.PanHorizontal,v=>o.PanHorizontal=v);
+                Range("静止区",o.PanDeadzone,4,40,1,"px",v=>o.PanDeadzone=v,reset:Defaults.PanDeadzone);
+                return;
+            }
+            if(panPart==1){
+                Toggle("外形跟随整套",o.PanFamily<0,x=>o.PanFamily=x?-1:o.Shape,"点击下方外形可单独指定中键样式。",true);
+                Add(Cards());
+                Follow("中键",o.PanFollow,v=>o.PanFollow=v,o.PanColor,v=>o.PanColor=v);
+                Divider();
+                Section("大小与动画");
+                Range("标记大小",o.PanSize,24,96,1,"px",v=>o.PanSize=v,reset:Defaults.PanSize);
+                Range("亮度",o.PanPower,5,100,1,"%",v=>o.PanPower=v,reset:Defaults.PanPower);
+                Toggle("呼吸动画",o.PanAnimated,v=>o.PanAnimated=v,"",true);
+                if(o.PanAnimated)Range("呼吸周期",o.PanPeriod,350,2800,10,"ms",v=>o.PanPeriod=v,reset:Defaults.PanPeriod);
+                return;
+            }
+            DescriptionToggle("桌面中键标记","在其他应用中显示辅助标记，滚动仍由应用处理。应用自绘的图标可能同时出现。",o.PanMark,v=>o.PanMark=v);
+            Divider();Section("网页识别");
+            TipText("免扩展滚动仅在选中的浏览器处于前台时判断控件类型及可滚动方向，不读取网页正文。");
+            TipText("页面未就绪、无法识别或程序已排除时，保留原操作。特殊容器和受保护页面可能不适用。");
+            Divider();Section("旧版网页扩展","导出扩展",ExportScroll);
+            TipText("使用免扩展滚动时，请停用旧扩展并刷新页面。只有需要单独适配的网页才需考虑扩展。");
+            if(!o.BrowserPan)Range("扩展速度",o.PanSpeed,10,260,5,"%",v=>o.PanSpeed=v,reset:Defaults.PanSpeed);
         }
         void ExportScroll()
         {

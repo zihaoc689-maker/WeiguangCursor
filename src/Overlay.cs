@@ -53,10 +53,18 @@ namespace Glow
         internal void Present(Scene scene,long now,FxConfig cfg,Rectangle box,byte opacity=255)
         {
             if(box.Width<1||box.Height<1){Hide();return;}
+            scene.Draw(Begin(box),now,cfg);
+            Commit(box,opacity);
+        }
+        internal Graphics Begin(Rectangle box)
+        {
             Ensure(box.Width,box.Height);
             painter.ResetTransform();painter.Clear(Color.Transparent);
             painter.TranslateTransform(-box.X,-box.Y);
-            scene.Draw(painter,now,cfg);
+            return painter;
+        }
+        internal void Commit(Rectangle box,byte opacity=255)
+        {
             painter.Flush(System.Drawing.Drawing2D.FlushIntention.Sync);
             var pos=new Native.Pt(box.X,box.Y);
             var size=new Native.Pt(box.Width,box.Height);
@@ -126,6 +134,10 @@ namespace Glow
             readonly FxEngine owner;
             readonly LayerSurface layer;
             readonly FrameClock clock=new FrameClock();
+            WebGate web;
+            WebMarker marker;
+            WebMotion showing;
+            FxConfig WebConfig(){return owner.Stopping||owner.InPreview?null:owner.next;}
             readonly Scene scene=new Scene();
             readonly bool[] pressed=new bool[3];
             readonly long[] latestClick={-999,-999,-999};
@@ -175,7 +187,7 @@ namespace Glow
                 bool normal=down&&now-latestClick[i]>15;
                 if(normal)latestClick[i]=now;
                 if(down&&i==2&&config.O.PanMark)panFocus=Native.GetForegroundWindow();
-                scene.InputButton(i,down,pt.X,pt.Y,now,config,true,cursor!=hand,normal);
+                scene.InputButton(i,down,pt.X,pt.Y,now,config,true,cursor!=hand,normal,web?.InBrowser!=true);
                 steady=false;lastMouse=now;
                 pressed[i]=down;
             }
@@ -195,10 +207,10 @@ namespace Glow
             }
             void Raw(IntPtr raw)
             {
-                if(config==null||config!=owner.next||!config.Enabled||owner.InPreview||suspended)return;
+                if(config==null||config!=owner.next||!config.Enabled||owner.InPreview||suspended||showing!=null||web?.Active!=null)return;
                 var o=config.O;
                 bool feedback=o.Press||o.Spring||o.HideResting||o.TypeDim;
-                bool extras=o.AnyGestures()||o.PanMark||o.Present||o.DragDim;
+                bool extras=o.AnyGestures()||o.PanMark||o.Present||o.DragDim||WebGate.Enabled(config);
                 if(!o.Click&&!o.Trail&&!o.Halo&&!feedback&&!extras)return;
                 Native.RawMouse data;
                 uint size=rawSize;
@@ -270,8 +282,44 @@ namespace Glow
                 }
                 return -16;
             }
+            void CloseWeb()
+            {
+                if(showing==null)return;
+                showing=null;marker?.Hide();layer.Hide();
+                RestorePointer();scene.Clear();steady=false;lit=false;
+                lastX=lastY=int.MinValue;lastMouse=lastAction=Scene.Now;
+                for(int i=0;i<3;i++)pressed[i]=Native.GetAsyncKeyState(keys[i])<0;
+            }
+            bool ShowWeb(Native.CursorInfo ci,long now,FxConfig cfg)
+            {
+                var motion=web?.Active;
+                if(motion==null){CloseWeb();return false;}
+                var pt=ci.Screen;
+                if(!WebGate.Enabled(cfg)||WebGate.Abort()||Native.GetForegroundWindow()!=motion.Site.Frame||
+                   !motion.Site.StillHere(pt)||!motion.Site.StillHere(motion.Site.Point)||
+                   !WebGate.Enabled(WebConfig())){
+                    web.Cancel();CloseWeb();return false;
+                }
+                if(showing!=motion){
+                    CloseWeb();RestorePointer();scene.Clear();layer.Hide();lit=false;steady=false;
+                    typing.Reset();typingDim=false;
+                    showing=motion;lastMouse=lastAction=now;
+                }
+                if(marker==null)marker=new WebMarker();
+                marker.Draw(layer,motion,pt,now,cfg);
+                if(owner.pointers==null||!owner.pointers.Feedback(ci.Cursor,0)){
+                    web.Cancel();CloseWeb();return false;
+                }
+                modified=true;
+                motion.Step(pt,now,cfg.O.PanSpeed,out int dx,out int dy);
+                if(web.Active==motion&&(dx!=0||dy!=0)&&!motion.Site.Scroll(dx,dy)){
+                    web.Cancel();CloseWeb();return false;
+                }
+                return true;
+            }
             void Idle()
             {
+                web?.Cancel();CloseWeb();
                 if(!suspended){
                     RestorePointer();typing.Reset();typingDim=false;scene.Clear();layer.Hide();lit=false;steady=false;
                     if(config!=null&&config.O.IdleSaver){scene.Release();layer.Release();trimmed=true;}
@@ -296,16 +344,26 @@ namespace Glow
                         (cfg.O.TrailPower==0)!=(config.O.TrailPower==0))Idle();
                     config=cfg;steady=false;
                 }
+                if(WebGate.Enabled(cfg)){
+                    if(web==null)web=new WebGate(WebConfig,owner.Wake,owner.report);
+                }else if(web!=null){
+                    web.Dispose();web=null;CloseWeb();
+                    marker?.Dispose();marker=null;
+                }
                 bool locate=Interlocked.Exchange(ref owner.locate,0)!=0;
                 if(cfg==null||!cfg.Enabled||owner.InPreview){Idle();return -500;}
                 var o=cfg.O;
                 bool feedback=o.Press||o.Spring||o.HideResting||o.TypeDim;
-                bool extras=o.AnyGestures()||o.PanMark||o.Present||o.DragDim;
+                bool extras=o.AnyGestures()||o.PanMark||o.Present||o.DragDim||WebGate.Enabled(config);
                 if(!(o.Trail||o.Click||o.Locator||o.Halo||feedback||extras||locate||lit)){Idle();return -500;}
                 var ci=new Native.CursorInfo {Size=cursorSize};
                 if(!Native.GetCursorInfo(ref ci)||ci.Flags!=1){Idle();return -16;}
                 var p=ci.Screen;
                 long now=Scene.Now;
+                if(ShowWeb(ci,now,cfg)){
+                    int hz=Limit(clock.Rate(p,now,Math.Min(o.HighRefresh?o.RefreshMax:165,120)),o);
+                    return showing.Direction(p)<0?Math.Min(48,hz):hz;
+                }
                 bool wake=suspended;
                 suspended=false;
                 Sample(ci,now);
@@ -351,7 +409,7 @@ namespace Glow
             {
                 RestorePointer();
                 if(registered)Native.RegisterRawInputDevices(new[]{new Native.RawDevice {Page=1,Usage=2,Flags=1}},1,regSize);
-                scene.Release();layer.Dispose(); DestroyHandle();
+                web?.Dispose();marker?.Dispose();scene.Release();layer.Dispose(); DestroyHandle();
             }
         }
     }

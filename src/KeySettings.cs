@@ -5,11 +5,11 @@ using System.Windows.Input;
 
 namespace Glow
 {
-    internal sealed partial class PreferencesWindow
+    internal sealed partial class PreferencesEditor
     {
         int capture=-1;
         Button recording;
-        void EndCapture()
+        internal void EndCapture()
         {
             if(capture<0)return;
             if(recording!=null){
@@ -27,12 +27,12 @@ namespace Glow
             button.Background=Ui.B(Ui.Active);button.Foreground=Ui.B(Ui.Green);
             Say("按下新组合键。Esc 取消，至少需要一个修饰键。");
         }
-        void Record(object sender,KeyEventArgs e)
+        internal void Record(object sender,KeyEventArgs e)
         {
             Key key=e.Key==Key.System?e.SystemKey:e.Key;
             if(key==Key.Escape){
                 e.Handled=true;
-                if(capture>=0)EndCapture();else Close();
+                EndCapture();
                 return;
             }
             if(capture<0)return;
@@ -89,30 +89,6 @@ namespace Glow
             }
             Add(Card(list));
             Add(Hint("点击组合键即可重新录入。总开关和单项开关同时开启后生效。").Gap(2,8));
-        }
-        void InputOptions()
-        {
-            Add(Card(Switch("大写锁定优先配色",S.CapsFirst,v=>S.CapsFirst=v),
-                Hint("自动配色时优先使用大写色。关闭后沿用输入法的中英文配色。")));
-            Add(Card(Switch("自定义识别频率",S.FastInput,v=>S.FastInput=v,true),
-                Range("检测间隔",S.ProbeMs,25,250,5,"ms",v=>S.ProbeMs=v,S.FastInput),
-                Hint("默认每 125 ms 检测一次。间隔越短，响应越快，后台查询也更频繁。")).Gap(0,11));
-            Add(Card(Switch("减少输入状态闪烁",S.StableInput,v=>S.StableInput=v,true),
-                Range("切换确认时间",S.ConfirmMs,0,200,5,"ms",v=>S.ConfirmMs=v,S.StableInput),
-                Range("未识别时保留",S.HoldUnknown,50,2000,10,"ms",v=>S.HoldUnknown=v,S.StableInput),
-                Hint("同一窗口短暂失去输入法信息时保留原配色。切换窗口或切换大写锁定时立即响应。")).Gap(0,11));
-            Add(Hint("在「外观」里选择自动配色后生效。仅查询输入状态，不读取输入内容。").Gap(2,10));
-        }
-        void Performance()
-        {
-            Add(Card(Switch("限制桌面光效帧率",S.FrameLimit,v=>S.FrameLimit=v,true),
-                Range("帧率上限",S.MaxHz,30,500,1,"fps",v=>S.MaxHz=v,S.FrameLimit),
-                Hint("默认最高 165 fps，可在「通用 → 性能与省电」启用高刷。仅调整光效绘制频率，鼠标移动仍由 Windows 控制。")));
-            Add(Card(Switch("空闲时释放光效缓存",S.IdleSaver,v=>S.IdleSaver=v,true),
-                Range("空闲时长",S.IdleSeconds,1,60,1,"秒",v=>S.IdleSeconds=v,S.IdleSaver),
-                Hint("光效消退且鼠标静止一段时间后释放绘制缓存。再次移动或点击时自动重建。")).Gap(0,11));
-            Add(Card(Switch("当前场景使用节能模式",S.Economy,v=>S.Economy=v),
-                Hint("将当前场景的桌面光效限制为 30 fps，优先于上方的全局帧率上限。")).Gap(0,11));
         }
     }
 }

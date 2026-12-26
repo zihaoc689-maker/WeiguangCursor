@@ -54,19 +54,19 @@ namespace Glow
             waves.Add(new Spot{X=x,Y=y,Time=now,Rings=ink.Rings,AtPress=actual,Button=button,Extra=id+1,
                 Latched=latch&&actual.O.ClickStyle==8});
         }
-        internal void InputButton(int id,bool down,float x,float y,long now,FxConfig cfg,bool desktop=false,bool eligible=true,bool normal=true)
+        internal void InputButton(int id,bool down,float x,float y,long now,FxConfig cfg,bool desktop=false,bool eligible=true,bool normal=true,bool allowMarker=true)
         {
             if((uint)id>2||hands[id].Down==down)return;
             var o=cfg.O;var h=hands[id];
             if(!down){
                 Track(x,y,now,cfg);Gestures(now,cfg);
                 h=hands[id];Release(id);
-                if(id==2&&panActive&&(o.PanMode==1||Distance(x,y,panX,panY)>o.PanDeadzone*cfg.Zoom&&now-panAt>=130))CancelPan();
+                if(id==2&&panActive&&(o.PanMode==1||o.PanMode==0&&Distance(x,y,panX,panY)>o.PanDeadzone*cfg.Zoom&&now-panAt>=130))CancelPan();
                 h.Down=h.Drag=false;hands[id]=h;
                 ribbon.Drag(Dragging,now,o);return;
             }
             bool stop=panActive;CancelPan();
-            if(id==2&&o.PanMark&&!stop&&(eligible||o.PanMode!=0)){
+            if(id==2&&allowMarker&&o.PanMark&&!stop&&(eligible||o.PanMode!=0)){
                 panX=x;panY=y;panAt=panSeen=now;panActive=true;panNative=desktop;
                 panCheck=desktop&&o.PanMode==0;panProven=!panCheck;
             }
