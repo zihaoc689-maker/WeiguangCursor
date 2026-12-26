@@ -68,7 +68,9 @@ namespace Glow
             exe.KeyDown+=(s,e)=>{if(e.Key==Key.Enter){save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));e.Handled=true;}};
             var controls=Ui.Grid("35","*,8,a,12,a,8,a");
             controls.Put(exe);controls.Put(file,0,2);controls.Put(target,0,4);controls.Put(save,0,6);
-            Add(Ui.Text("应用进程名",13.5,Ui.Fg,true).Gap(1,15,0,9));
+            var running=Ui.Button("从运行中选择",null,true);running.Height=30;running.FontSize=12.5;
+            running.Click+=(s,e)=>RunningApps.Popup(running,app=>exe.Text=app+".exe");
+            Add(Ui.Pair(Ui.Text("应用进程名",13.5,Ui.Fg,true),running).Gap(1,12,0,5));
             Add(controls);
             Add(Hint("可直接输入进程名，例如 notepad.exe。重复保存同名程序会更新它的场景。").Gap(1,7,0,14));
             if(S.Rules.Count==0){

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>微光 · 中键滚动</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101926;color:#eef4ff;width:316px;font:13px "Microsoft YaHei UI",sans-serif;padding:18px 20px}header,label,footer{display:flex;align-items:center;gap:8px;min-height:34px}header{font-size:16px;font-weight:600;margin-bottom:8px}img{width:28px}label>span,header>span{flex:1}output{font:12px "Segoe UI";text-align:right;min-width:44px;font-variant-numeric:tabular-nums;color:#bbd1ee}input,button,select{accent-color:#55e1bf;cursor:pointer}input[type=range]{width:126px}input[type=color]{width:55px;background:none;border:0}input[type=checkbox]{width:18px;height:18px;margin-right:0}select,button{font:inherit;padding:5px 10px;background:#21354a;border:1px solid #3a516e;border-radius:7px;color:#f3f8ff}select{width:142px}hr{border:0;border-top:1px solid #273a51;margin:10px 0}footer{font-size:11px;color:#9db2cb;justify-content:space-between}button:hover{background:#294664}
+</style>
+<header><img alt="" src="mark.png"><span>微光 · 中键滚动</span><input aria-label="启用" id="enabled" type="checkbox"></header>
+<label><span>外形</span><select id="family"></select></label>
+<label><span>点缀色</span><input id="color" type="color"></label>
+<div id="sliders"></div><hr>
+<label><span>呼吸动画</span><input id="motion" type="checkbox"></label>
+<label><span>允许横向滚动</span><input id="horizontal" type="checkbox"></label>
+<label><span>仅按住时滚动</span><input id="hold" type="checkbox"></label>
+<hr><footer>下次按中键生效 · Esc 退出<button id="reset">还原</button></footer>
+<script src="marks.js"></script><script src="popup.js"></script></html>

@@ -63,7 +63,11 @@ namespace Glow
             var src=a.Still;var b=new byte[src.Length];
             Buffer.BlockCopy(src,0,b,0,62);
             int hx=BitConverter.ToUInt16(src,10),hy=n-1-BitConverter.ToUInt16(src,12);
-            if(percent>0){
+            if(percent<0){
+                int opacity=Math.Min(100,-percent);
+                Buffer.BlockCopy(src,62,b,62,n*row);
+                for(int i=65;i<mask;i+=4)b[i]=(byte)((b[i]*opacity+50)/100);
+            }else if(percent>0){
                 double inv=100.0/percent;
                 for(int y=0;y<n;y++){
                     double fy=hy+(y-hy)*inv;
@@ -128,12 +132,12 @@ namespace Glow
         {
             Asset basis;
             if(percent==100||!active.TryGetValue(handle,out basis)||
-                (percent==0&&basis.Role!=Role.Arrow&&basis.Role!=Role.Text&&basis.Role!=Role.Link)){
+                (percent<=0&&basis.Role!=Role.Arrow&&basis.Role!=Role.Text&&basis.Role!=Role.Link)){
                 Reset();return false;
             }
             if(changed!=basis)Reset();
             if(last==percent)return true;
-            int key=(int)basis.Role*256+percent;
+            int key=(int)basis.Role*512+percent;
             Asset value;
             if(!cache.TryGetValue(key,out value)){
                 value=FeedbackAssets.Scale(basis,percent);

@@ -14,10 +14,14 @@ if ($DebugBuild) {$flags+='/debug:portable'} else {$flags+='/optimize+'}
 $files=@(Get-ChildItem -LiteralPath 'src' -Filter '*.cs' | Select-Object -ExpandProperty FullName)
 if(Test-Path -LiteralPath 'assets\Glow.ico') { $flags+='/win32icon:assets\Glow.ico'; $flags+='/resource:assets\Glow.ico,Glow.ico' }
 if(Test-Path -LiteralPath 'assets\Theme.xaml') { $flags+='/resource:assets\Theme.xaml,Theme.xaml' }
+Get-ChildItem -LiteralPath 'assets\scroll' -File | Sort-Object Name | ForEach-Object {
+    $flags+="/resource:assets\scroll\$($_.Name),Scroll.$($_.Name)"
+}
 if ($Test) {
   if ($Test -notmatch '^[a-zA-Z0-9]+$') {throw 'Invalid test name'}
   $flags+=@('/target:exe',"/main:Glow.$Test",'/define:TEST')
-  if ($Test -eq "UiTest") { $flags+='/define:UI_TEST' }
+  if ($Test -in @("UiTest","ModernUiTest")) { $flags+='/define:UI_TEST' }
+  if ($Test -eq "ModernUiTest") { $files+="tests\UiTest.cs" }
   if ($Test -eq "DesktopTest") { $flags+='/define:DESKTOP_TEST' }
   $files+="tests\$Test.cs"
   if (!$Destination) {$Destination="bin\$Test.exe"}

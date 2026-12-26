@@ -17,7 +17,8 @@ namespace Glow
         Grid updateCommands;
         internal void GoToUpdates()
         {
-            if(tab==UpdateTab){ShowUpdateStatus();return;}
+            if(tab==UpdateTab&&detail==""){ShowUpdateStatus();return;}
+            detail="";
             tab=UpdateTab;sections.Select(tab);
             inkPage=trailPage=0;BuildOptions();
         }
@@ -94,7 +95,7 @@ namespace Glow
             UpdateToggle("自动下载新版",settings.Download,v=>settings.Download=v);
             UpdateToggle("托盘更新提醒",settings.Notify,v=>settings.Notify=v);
             updateMessage=Ui.Text("",11.8,Ui.Dim,false,true);updateMessage.LineHeight=18;
-            Add(updateMessage.Gap(0,7));
+            Add(updateMessage.Gap(0,7));UpdateTools();
         }
         internal void ShowUpdateStatus()
         {
@@ -147,6 +148,7 @@ namespace Glow
             updateMessage.Text=u.WriteFailed?"更新偏好保存失败，请检查本机设置目录的写入权限。":
                 (s.Check?"仅在微光运行时检查。":"关闭自动检查后，仅在手动检查时联网。")+
                 (s.Download?"发现新版后自动下载，确认才会安装。":"发现新版后由你决定是否下载。");
+            RefreshTools();
         }
     }
 }

@@ -132,7 +132,10 @@ namespace Glow
             box.GotKeyboardFocus+=(s,e)=>box.SelectAll();
             box.LostKeyboardFocus+=(s,e)=>save();
             box.KeyDown+=(s,e)=>{if(e.Key==Key.Enter){save();slider.Focus();e.Handled=true;}};
-            slider.ValueChanged+=(s,e)=>{int n=(int)Math.Round(slider.Value);box.Text=n.ToString();set(n);Commit();};
+            slider.ValueChanged+=(s,e)=>{int n=(int)Math.Round(slider.Value);box.Text=n.ToString();set(n);session.Edited(false,slider);};
+            int seed=label=="帧率上限"?90:label=="空闲时长"?5:label=="检测间隔"?55:label=="切换确认时间"?35:label=="未识别时保留"?420:3500;
+            var menu=new ContextMenu();var item=new MenuItem{Header="单项还原 · "+seed+" "+unit};
+            item.Click+=(s,e)=>slider.Value=seed;menu.Items.Add(item);g.ContextMenu=menu;
             g.IsEnabled=enabled;g.Opacity=enabled?1:.5;return g;
         }
         void Profiles()

@@ -36,7 +36,7 @@ namespace Glow
         
         internal WindowDesk(Session runtime)
         {
-            session=runtime;
+            session=runtime;background=Ui.Light?1:0;
             Title="微光 · Windows 鼠标指针";Ui.PrepareWindow(this);
             WindowStartupLocation=WindowStartupLocation.CenterScreen;
             var wa=SystemParameters.WorkArea;
@@ -69,23 +69,23 @@ namespace Glow
             };
             Closing+=ClosingWindow;
             DpiChanged+=(s,e)=>Dispatcher.BeginInvoke(new Action(()=>{pictureKey=null;UpdateArt();}));
-            ready=true;
+            ready=true;backdrop.Select(background);PreviewKeyDown+=ShortcutKey;InitializeGallery();
             BuildOptions();UpdateStatus();UpdateArt();
         }
         void VisibilityUpdate()
         {
             bool asleep=!IsVisible||WindowState==WindowState.Minimized;
             if(asleep){
-                StopTour();Stage.Stop();Stage.Sleep(true);session.Previewing(false);
+                gallery.Stop();StopTour();Stage.Stop();Stage.Sleep(true);session.Previewing(false);
             }else {
-                Stage.Sleep(false);UpdateStatus();
+                Stage.Sleep(false);UpdateStatus();UpdateArt();
                 if(refreshForm){refreshForm=false;BuildOptions(true);UpdateArt();}
             }
         }
         bool refreshForm;
         void ClosingWindow(object sender,CancelEventArgs e)
         {
-            if(session.Closing)return;
+            if(session.Closing||switching){rollbackFetch?.Cancel();return;}
             if(!session.PreviewOnly&&S.CloseToTray){e.Cancel=true;session.Hide();return;}
             e.Cancel=true;
             Dispatcher.BeginInvoke(new Action(session.Shutdown));
@@ -142,7 +142,7 @@ namespace Glow
                 letters[k].HorizontalAlignment=HorizontalAlignment.Left;
                 var g=Ui.Grid("*,24","*");
                 g.Put(pic);g.Put(letters[k].Gap(2,0));g.Put(label,1);
-                var b=shapeCards[k]=Ui.Button(g,()=>session.ChooseShape(k)).Name(Names.Letter[k]+" "+Names.Shape[k]);
+                var b=shapeCards[k]=Ui.Button(g,()=>PickFamily(k)).Name(Names.Letter[k]+" "+Names.Shape[k]);
                 b.HorizontalContentAlignment=HorizontalAlignment.Stretch;b.VerticalContentAlignment=VerticalAlignment.Stretch;
                 b.Padding=new Thickness(8,7,8,7);b.Margin=new Thickness(4,0,4,0);
                 Ui.Tip(b,Names.Letter[k]+"  "+Names.Shape[k]+" · "+Names.Subtitle[k]);
@@ -215,12 +215,17 @@ namespace Glow
         void SelectRole(int selected,bool stop=true)
         {
             if(stop)StopTour();
-            chosenRole=selected;UpdateArt();
+            chosenRole=selected;if(detail==MixPage)BuildOptions();UpdateArt();
         }
         UIElement SettingsPanel()
         {
             var panel=Ui.Grid("a,*","*");
-            sections=new Segments(new[]{"外观","拖尾","点击","光晕","通用","更新"},0,i=>{tab=i;inkPage=trailPage=0;BuildOptions();},39,13,true);
+            sections=new Segments(new[]{"外观","拖尾","点击","光晕","通用","更新"},0,i=>{Navigate(i);},39,13,true);
+            for(int j=0;j<sections.Buttons.Length;j++){
+                int k=j;sections.Buttons[j].PreviewMouseLeftButtonUp+=(s,e)=>{
+                    if(detail!=""&&tab==k)Navigate(k);
+                };
+            }
             panel.Put(sections.Gap(15,15,15,3));
             form.Margin=new Thickness(18,8,14,14);
             scroll.Content=form;scroll.Margin=new Thickness(1,3,4,10);
@@ -236,7 +241,8 @@ namespace Glow
             if(session.PreviewOnly)hide.Visibility=Visibility.Collapsed;
             note.TextTrimming=TextTrimming.CharacterEllipsis;
             var right=Ui.Row(reset,hide.Gap(7),quit.Gap(9));
-            return Ui.Pair(note.Gap(2,0,10),right);
+            var footer=Ui.Grid("*","a,*,a");footer.Put(Tools());footer.Put(note.Gap(12,0,10),0,1);footer.Put(right,0,2);
+            return footer;
         }
         void ConfirmReset()
         {
@@ -261,7 +267,7 @@ namespace Glow
             string caption=(!session.Enabled&&!session.PreviewOnly)?"已暂停":session.Excluded?"应用已排除":session.UsingSystem?"系统指针":
                 ((live.FixedMode==0?"自动":"固定")+" · "+Names.Input[(int)session.Current]);
             State.Text=caption;
-            statusDot.Fill=Ui.B(active||session.PreviewOnly?color:Ui.Dim);
+            statusDot.Fill=active||session.PreviewOnly?Ui.Raw(color):Ui.B(Ui.Dim);
             if(!session.PreviewOnly){
                 power.Content=session.Enabled?"暂停并还原":"启用微光";
                 power.Background=Ui.B(session.Enabled?"#1E2D3E":Ui.Green);
@@ -275,6 +281,7 @@ namespace Glow
                 else if(session.Updates.HasNew&&!session.Updates.Busy)text="发现微光 "+session.Updates.NewVersion+"，可在「更新」中查看。";
                 else if(!session.Enabled)text="已还原 Windows 指针，仍可在试用区预览。";
                 else if(session.Excluded)text="当前应用已排除，切换到其他窗口时恢复微光。";
+                else if(session.GamePaused)text="全屏保护 · 已还原系统指针，退出全屏后自动恢复微光。";
                 else if(session.UsingSystem)text="「"+session.ActiveScene+"」正在使用 Windows 指针，桌面光效已暂停。";
                 else if(S.EffectsMuted)text="桌面光效已隐藏。可在「通用」或托盘菜单中重新开启。";
                 else if(session.ShortcutWarning)text="有快捷键未能启用，请在「通用 → 快捷键」中检查。";
@@ -297,7 +304,7 @@ namespace Glow
         internal void SettingsUpdated(bool resetRole)
         {
             if(!ready)return;
-            manager?.Sync();
+            HistoryChanged();manager?.Sync();
             if(resetRole){chosenRole=0;StopTour();}
             if(!IsVisible||WindowState==WindowState.Minimized){refreshForm=true;return;}
             BuildOptions();UpdateStatus();UpdateArt();
@@ -306,32 +313,41 @@ namespace Glow
         {
             if(!ready)return;
             Mode viewed=testing==0?session.Current:(Mode)testing;
-            string col=S.Accent(viewed);
+            if(detail==MixPage&&mixSummary!=null)mixSummary.Text=MixCaption(S.Resolve(Roles.Visible[chosenRole]));
+            var staged=comparing?session.History.Previous:S;
+            string col=staged.Accent(viewed);
             UpdateTrailExample(col);
-            string key=S.Shape+"/"+col;
+            Role galleryRole=GalleryRole();
+            string key=S.Shape+"/"+col+S.MixKey()+"/"+galleryRole+"/"+detail+"/"+S.PanColor+"/"+S.PanFollow+"/"+S.PanFamily;
             if(pictureKey!=key){
                 for(int i=0;i<shapeCards.Length;i++){
-                    shapePics[i].Source=Art.Raster(i,Role.Arrow,col,120);
-                    bool on=i==S.Shape;
-                    shapeCards[i].Background=on?new LinearGradientBrush(Ui.Color("#193535"),Ui.Color("#13262D"),30):new LinearGradientBrush(Ui.Color("#182332"),Ui.Color("#131C2A"),30);
+                    shapePics[i].Source=detail==PanPage?PanArt.Raster(i,S.PanFollow?col:S.PanColor,108):
+                        Art.Raster(i,galleryRole,col,96);
+                    shapePics[i].Margin=new Thickness(detail!=PanPage&&galleryRole==Role.Arrow&&(i==0||i==6)?11:2,1,0,0);
+                    bool on=i==(detail==PanPage&&S.PanFamily>=0?S.PanFamily:detail==MixPage?S.Resolve(Roles.Visible[chosenRole]).Family:S.Shape);
+                    shapeCards[i].Background=on?new LinearGradientBrush(Ui.Color(Ui.Light?"#D8F7EE":"#193535"),Ui.Color(Ui.Light?"#E7F9F3":"#13262D"),30):new LinearGradientBrush(Ui.Color(Ui.Light?"#FFFFFF":"#182332"),Ui.Color(Ui.Light?"#F5F8FB":"#131C2A"),30);
                     shapeCards[i].BorderBrush=Ui.B(on?Ui.Green:Ui.Border);
                     letters[i].Foreground=Ui.B(on?Ui.Green:Ui.Dim);
                 }
-                for(int i=0;i<roleButtons.Length;i++)rolePics[i].Source=Art.Raster(S.Shape,Roles.Visible[i],col,54,.18);
+                for(int i=0;i<roleButtons.Length;i++)rolePics[i].Source=Art.Raster(S.Resolve(Roles.Visible[i]).Family,Roles.Visible[i],col,54,.18);
                 pictureKey=key;
             }
             for(int i=0;i<roleButtons.Length;i++)Ui.Selected(roleButtons[i],chosenRole==i,true);
             surface.Background=background==0?(Brush)new LinearGradientBrush(Ui.Color("#111F31"),Ui.Color("#101825"),33):Ui.B(background==1?"#EFF4FA":"#FBFBF9");
             surface.BorderBrush=Ui.B(background==0?"#2B3B4F":"#C8D2E2");
-            pageTitle.Foreground=Ui.B(background==0?Ui.Fg:"#1D2D42");
+            pageTitle.Foreground=Ui.Raw(background==0?Ui.Fg:"#1D2D42");
             play.Background=Ui.B(background==0?"#182537":"#283A4F");
             UpdatePreviewLabels();
-            Stage.Configure(S,Roles.Visible[chosenRole],viewed,background,session.MotionOff);
+            Stage.Configure(staged,Roles.Visible[chosenRole],viewed,background,session.MotionOff);
+            RefreshGallery(galleryRole,col);
         }
         void UpdatePreviewLabels()
         {
-            play.IsEnabled=tab!=2||(!session.MotionOff&&(Stage.PressPage?S.HasPress(0)||S.HasPress(1)||S.HasPress(2):S.AnyClick()));
-            if(tab==2&&inkPage!=4){
+            play.IsEnabled=detail!=""||tab!=2||(!session.MotionOff&&(Stage.PressPage?S.HasPress(0)||S.HasPress(1)||S.HasPress(2):S.AnyClick()));
+            if(comparing){pageTitle.Text="调整前  ·  "+Roles.Name[chosenRole];return;}
+            if(detail==PanPage){pageTitle.Text="中键滚动  ·  "+Names.Shape[S.PanFamily<0?S.Shape:S.PanFamily];hint.Text="移入上方按中键，移动试用，Esc 结束";return;}
+            if(detail==GesturePage){pageTitle.Text=GestureNames[gesture]+"  ·  光效预览";hint.Text="在上方试用，或点击播放演示";return;}
+            if(detail==""&&tab==2&&inkPage!=4){
                 int id=inkOrder[inkPage];
                 pageTitle.Text=(id>=0?buttonNames[id]+" · "+Names.ClickStyles[S.ForButton(id).ClickStyle]:S.HasInk(0)||S.HasInk(1)||S.HasInk(2)?"按键光效":Names.ClickStyles[S.ClickStyle])+"  ·  "+(Stage.IsMouseOver?"实时试用":Stage.IsPlaying?"按键演示":"点击预览");
                 return;

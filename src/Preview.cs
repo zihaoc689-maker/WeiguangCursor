@@ -52,13 +52,20 @@ namespace Glow
                 if(playing)Stop();
                 hovered=true;Entered?.Invoke(true);SetMouse(e);
                 int button=e.ChangedButton==MouseButton.Left?0:e.ChangedButton==MouseButton.Right?1:2;
-                if(!reduced)scene.Click((float)position.X,(float)position.Y,Scene.Now,button,config);
+                if(!reduced)scene.InputButton(button,true,(float)position.X,(float)position.Y,Scene.Now,config);
                 if(!reduced)press.Set(button,true,Scene.Now,options);
                 needsRedraw=true;UpdateTimer();InvalidateVisual();e.Handled=true;
             };
             MouseUp+=(s,e)=>{
                 var button=e.ChangedButton==MouseButton.Left?0:e.ChangedButton==MouseButton.Right?1:2;
+                if(!reduced)scene.InputButton(button,false,(float)position.X,(float)position.Y,Scene.Now,config);
                 press.Set(button,false,Scene.Now,options);needsRedraw=true;UpdateTimer();InvalidateVisual();
+            };
+            MouseWheel+=(s,e)=>{
+                if(reduced||!hovered)return;
+                SetMouse(e);
+                scene.Wheel((float)position.X,(float)position.Y,Scene.Now,e.Delta,false,config);
+                needsRedraw=true;UpdateTimer();InvalidateVisual();e.Handled=options.WheelInk.Enabled||SpecialPage==2;
             };
         }
 
@@ -74,10 +81,15 @@ namespace Glow
             bool keepMotion=(playing||hovered)&&SelectedRole==role&&reduced==noMotion&&
                 o.Trail==options.Trail&&o.Click==options.Click&&o.Locator==options.Locator&&
                 o.DpiScale==options.DpiScale&&o.Precise==options.Precise;
-            options=o.VisualCopy();SelectedRole=role;Input=input;Back=background;reduced=noMotion;
+            options=o.VisualCopy();
+            var actual=o.Resolve(role,1,!noMotion);
+            redraw|=actual.Family!=o.Shape||o.Mixed||this.SelectedRole!=role;
+            options.Shape=SpecialPage==3?o.Shape:actual.Family;options.Size=actual.Size;
+            options.Animations=actual.Animated;options.Cycle=actual.Period;
+            SelectedRole=role;Input=input;Back=background;reduced=noMotion;
             if(redraw)frames.Clear();
             if(ClickPage&&playing)Stop();
-            if(ClickPage)stills.Clear();
+            if(ClickPage||SpecialPage>=0)stills.Clear();
             Refresh(keepMotion);
         }
         void Refresh(bool keepMotion=false)
@@ -85,7 +97,14 @@ namespace Glow
             double scale=VisualTreeHelper.GetDpi(this).DpiScaleX*layoutScale;
             if(scale<=0)scale=1;
             if(scale!=dpi){dpi=scale;frames.Clear();keepMotion=false;}
-            config=new FxConfig(options,options.Accent(Input),options.DpiScale?(float)(1/layoutScale):(float)(1/dpi),true);
+            var render=options;
+            // Preview a disabled gesture without opting the desktop into it.
+            if(SpecialPage>=0){
+                render=options.VisualCopy();
+                if(SpecialPage==3)render.PanMark=true;
+                else render.Gesture(SpecialPage).Enabled=true;
+            }
+            config=new FxConfig(render,options.Accent(Input),options.DpiScale?(float)(1/layoutScale):(float)(1/dpi),true);
             if(!keepMotion){
                 if(ClickPage&&playing)Stop();
                 press.Clear();scene.Clear();showMoving=false;
@@ -137,6 +156,7 @@ namespace Glow
         }
         void Demo(long t)
         {
+            if(SpecialDemo(t))return;
             if(PressPage){
                 if(t>=760+options.ReturnTime){Stop();return;}
                 int id=options.HasPress(0)?0:options.HasPress(2)?2:1;
@@ -192,7 +212,7 @@ namespace Glow
         }
         BitmapSource Picture(int pixels,int index)
         {
-            string key=pixels+"/"+index;
+            string key=options.Shape+"/"+pixels+"/"+index+"/"+SelectedRole+"/"+options.Accent(Input);
             BitmapSource bitmap;
             if(!frames.TryGetValue(key,out bitmap)){
                 if(frames.Count>60)frames.Clear();
@@ -228,7 +248,7 @@ namespace Glow
         void PaintFx(DrawingContext dc,long now)
         {
             var rect=scene.Measure(now,config);
-            showMoving=!rect.IsEmpty&&!scene.Steady(now,config);
+            showMoving=scene.Pending(config.O)||!rect.IsEmpty&&!scene.Steady(now,config);
             if(rect.IsEmpty){needsRedraw=false;return;}
             int w=Math.Max(1,(int)Math.Ceiling(ActualWidth*dpi)),h=Math.Max(1,(int)Math.Ceiling(ActualHeight*dpi));
             if(fxImage==null||w!=fxImage.PixelWidth||h!=fxImage.PixelHeight)
@@ -270,6 +290,7 @@ namespace Glow
             long now=Scene.Now;int index=Frame(now);
             lastFrame=index;
             if(ClickPage&&!hovered){DrawClickGallery(dc,now);return;}
+            if(SpecialPage>=0&&!hovered&&!playing){SpecialHero(dc,center,h,muted);return;}
             int pixels=options.PixelSize((float)(dpi/layoutScale));
             double side=pixels/dpi;
             if((!playing||PressPage)&&!hovered){
@@ -293,6 +314,15 @@ namespace Glow
                 PaintFx(dc,now);
                 var hot=Roles.Hot(SelectedRole,pixels);
                 double k=press.Scale(now);
+                if(scene.Panning){
+                    int direction=scene.Direction(options,config.Zoom);
+                    if(direction<0)return;
+                    var marker=Ui.Raw(options.PanFollow?options.Accent(Input):options.PanColor);
+                    dc.PushTransform(new TranslateTransform(position.X,position.Y));
+                    dc.PushTransform(new RotateTransform(90*direction));
+                    dc.DrawGeometry(marker,new Pen(Brushes.White,1.7){LineJoin=PenLineJoin.Round},Geometry.Parse("M0 -10 L9 6 L0 2 L-9 6 Z"));
+                    dc.Pop();dc.Pop();return;
+                }
                 dc.DrawImage(Picture(pixels,index),new Rect(position.X-k*hot.X/dpi,position.Y-k*hot.Y/dpi,side*k,side*k));
             }
         }

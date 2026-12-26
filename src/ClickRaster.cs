@@ -230,6 +230,81 @@ namespace Glow
             }
         }
 
+        void Mirror(ClickMotion m,Options o)
+        {
+            float f=o.MirrorDepth*.01f;
+            float r=m.Radius;
+            Dot(cx,cy,r,m.Half*.73f,m.Glow*.61f,m.Alpha,.31f);
+            Dot(cx,cy,r*(.78f+.09f*m.Travel),m.Half*.41f,m.Glow*.54f,m.Alpha*(.29f+.6f*f),.55f);
+            Dot(cx,cy,r*.64f,0,m.Glow*.6f,m.Alpha*.26f*f,.22f);
+            // Evaluate the moving crescent as a continuous band. A fixed number
+            // of dots would separate when the radius or monitor scale grows.
+            if(f<=0||r<.01f)return;
+            float mid=4.13f+.45f*m.Travel,ux=Cos(mid),uy=Sin(mid);
+            float arc=r*.94f,span=m.Half*1.49f+m.Glow*.43f+1;
+            float outer=arc+span,inner=Max(0,arc-span);
+            int left,top,right,bottom;
+            Region(cx,cy,outer,outer,out left,out top,out right,out bottom);
+            float edge=Cos(.86f),scale=1/(1-edge);
+            for(int y=top;y<bottom;y++){
+                float dy=y+.5f-cy;
+                for(int x=left;x<right;x++){
+                    float dx=x+.5f-cx,sq=dx*dx+dy*dy;
+                    if(sq<inner*inner||sq>outer*outer)continue;
+                    float dist=Root(sq),dot=dx*ux+dy*uy;
+                    if(dot<=dist*edge)continue;
+                    float light=Sat((dot/dist-edge)*scale);
+                    float line=Rim(Abs(dist-arc),m.Half*(.45f+1.04f*light),m.Glow*.43f);
+                    if(line>.001f)Put(y*width+x,line*m.Alpha*f*light,.85f);
+                }
+            }
+        }
+        void StarRing(ClickMotion m,Options o)
+        {
+            Dot(cx,cy,m.Radius*.83f,m.Half*.63f,m.Glow*.73f,m.Alpha*.89f,.18f);
+            int count=o.StarCount;
+            for(int j=0;j<count;j++){
+                float a=Tau*j/count+.67f*m.Travel+m.Index*.44f;
+                float strength=.6f+.34f*Cos(3*a+1.8f*m.Progress);
+                float r=m.Radius*(.73f+.19f*strength);
+                float x=cx+Cos(a)*r,y=cy+Sin(a)*r;
+                float arm=Min(r*.19f,(1.2f+2*m.Half)*(.75f+.56f*strength));
+                float shine=Min(1,m.Alpha*(.5f+.63f*strength));
+                Dot(x,y,m.Half*.65f,0,m.Glow*.83f,shine,.52f);
+                if(j%2==0||count<=6){
+                    for(int k=1;k<=5;k++){
+                        float f=k*.2f,w=Max(.21f,m.Half*(.84f-.73f*f)),p=shine*(1-.6f*f);
+                        Dot(x+arm*f*.84f,y,w,0,.7f,p,.7f);Dot(x-arm*f*.84f,y,w,0,.7f,p,.7f);
+                        Dot(x,y+arm*f,w,0,.7f,p,.7f);Dot(x,y-arm*f,w,0,.7f,p,.7f);
+                    }
+                }
+            }
+        }
+        void Gravity(ClickMotion m,Options o,float z)
+        {
+            float max=o.ClickRadius*z*(1-.111f*m.Index);
+            float q=m.Progress;
+            // While the button remains pressed, the input layer holds the
+            // envelope at its waist. The second half plays on release.
+            float part=q<.35f?1-Smooth(q/.35f):Smooth((q-.35f)/.65f);
+            m.Radius=max*(.19f+.81f*part*o.GravityReach*.01f);
+            Dot(cx,cy,m.Radius,m.Half,m.Glow,m.Alpha,.34f);
+            for(int j=0;j<5;j++){
+                float a=j*Tau/5+q*3.42f;
+                float r=Min(max,m.Radius+max*.15f);
+                Dot(cx+Cos(a)*r,cy+Sin(a)*r,m.Half*.78f,0,m.Glow*.43f,m.Alpha*.82f,.5f);
+            }
+            Dot(cx,cy,m.Half*(2.7f-1.45f*part),0,m.Glow,m.Alpha*(1-part),.64f);
+        }
+        void Pulse(ClickMotion m,Options o)
+        {
+            float t=m.Progress;
+            float radius=m.Radius*(.74f+.2f*Smooth(t));
+            Dot(cx,cy,radius,0,m.Glow*.77f,m.Alpha*o.PulseFill*.008f*(1-t),.18f);
+            Dot(cx,cy,radius,m.Half*(1.68f-.6f*t),m.Glow*.85f,m.Alpha,.25f);
+            float echo=Smooth((t-.16f)/.54f);
+            if(echo>.002f)Dot(cx,cy,radius*echo,m.Half*.66f,m.Glow*.6f,m.Alpha*Sin(3.14159f*echo),.49f);
+        }
         void Paint(Options o,float elapsed,int count,float z)
         {
             for(int j=0;j<count;j++){
@@ -241,6 +316,10 @@ namespace Glow
                     case 3:Burst(m);break;
                     case 4:Contour(m,true);break;
                     case 5:Bubbles(m);break;
+                    case 6:Mirror(m,o);break;
+                    case 7:StarRing(m,o);break;
+                    case 8:Gravity(m,o,z);break;
+                    case 9:Pulse(m,o);break;
                     default:Ripple(m,false);break;
                 }
             }

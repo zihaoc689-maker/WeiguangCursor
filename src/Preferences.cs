@@ -12,22 +12,27 @@ namespace Glow
     {
         public bool Own=false,Follow=true;
         public string Color="#7B88FF";
+        public int MirrorDepth=60,StarCount=9,GravityReach=75,PulseFill=76;
         public int Style,Pace,Fade=85,Power=89,Duration=330,Width=24,Radius=36,Glow=8;
         public ButtonInk Clone(){return (ButtonInk)MemberwiseClone();}
         public void Capture(Look o)
         {
             Follow=o.ClickFollow;Color=o.ClickColor;Style=o.ClickStyle;Pace=o.ClickPace;Fade=o.ClickFade;
+            MirrorDepth=o.MirrorDepth;StarCount=o.StarCount;GravityReach=o.GravityReach;PulseFill=o.PulseFill;
             Power=o.ClickPower;Duration=o.ClickMs;Width=o.ClickWidth;Radius=o.ClickRadius;Glow=o.ClickGlow;
         }
         public void Apply(Look o)
         {
             o.ClickFollow=Follow;o.ClickColor=Color;o.ClickStyle=Style;o.ClickPace=Pace;o.ClickFade=Fade;
+            o.MirrorDepth=MirrorDepth;o.StarCount=StarCount;o.GravityReach=GravityReach;o.PulseFill=PulseFill;
             o.ClickPower=Power;o.ClickMs=Duration;o.ClickWidth=Width;o.ClickRadius=Radius;o.ClickGlow=Glow;
         }
         public void Normalize()
         {
             Color=Look.Hex(Color,"#7B88FF");Style=Look.Bound(Style,0,Names.ClickStyles.Length-1);
             Pace=Look.Bound(Pace,0,2);Fade=Look.Bound(Fade,25,95);
+            MirrorDepth=Look.Bound(MirrorDepth,0,100);StarCount=Look.Bound(StarCount,4,24);
+            GravityReach=Look.Bound(GravityReach,20,100);PulseFill=Look.Bound(PulseFill,0,100);
             Power=Look.Bound(Power,0,100);Duration=Look.Bound(Duration,80,2000);
             Width=Look.Bound(Width,5,160);Radius=Look.Bound(Radius,8,160);Glow=Look.Bound(Glow,0,32);
         }
@@ -75,11 +80,12 @@ namespace Glow
         internal void CopyTo(Look target)
         {
             foreach(var f in fields)f.SetValue(target,f.GetValue(this));
-            target.Inks=CopyInks(Inks);
+            target.Inks=CopyInks(Inks);target.Mix=CloneMix(Mix);CopyInks15(target);
         }
         internal Look SnapshotLook(){var result=new Look();CopyTo(result);return result;}
         void NormalizeExtras()
         {
+            NormalizeMix();NormalizeMotion();
             if(Inks==null||Inks.Length!=3)Inks=CopyInks(Inks);
             foreach(var ink in Inks)ink?.Normalize();
             SlowWidth=Bound(SlowWidth,5,100);SlowLength=Bound(SlowLength,5,100);SlowLight=Bound(SlowLight,0,100);
@@ -155,6 +161,8 @@ namespace Glow
         public Shortcut[] Keys=Shortcut.Defaults();
 
         public bool FastInput=false,StableInput=false,CapsFirst=true;
+        public bool SmartInput=false, WarmColors=false;
+        public int BurstMs=36,BurstTime=1000;
         public int ProbeMs=55,HoldUnknown=420,ConfirmMs=35;
         public bool FrameLimit=false,IdleSaver=false;
         public int MaxHz=90,IdleSeconds=5;
@@ -167,9 +175,9 @@ namespace Glow
         public Options VisualCopy()
         {
             var c=(Options)MemberwiseClone();
-            c.Inks=CopyInks(Inks);
+            c.Inks=CopyInks(Inks);c.Mix=CloneMix(Mix);CopyInks15(c);
             // No references to mutable UI collections on the effects thread.
-            c.Profiles=null;c.Rules=null;c.Keys=null;
+            c.Profiles=null;c.Rules=null;c.Keys=null;c.Monitors=null;c.Favorites=null;
             return c;
         }
         public Options ForButton(int button)
@@ -182,6 +190,8 @@ namespace Glow
             var c=VisualCopy();
             c.Profiles=Profiles?.Select(p=>p?.Clone()).ToList()??new List<Profile>();
             c.Rules=Rules?.Select(p=>p?.Clone()).ToList()??new List<AppRule>();
+            c.Monitors=Monitors?.Select(m=>m?.Clone()).ToList()??new List<MonitorRule>();
+            c.Favorites=Favorites==null?new List<string>():new List<string>(Favorites);
             c.Keys=Keys?.Select(p=>p?.Clone()).ToArray()??Shortcut.Defaults();
             return c;
         }
@@ -286,8 +296,9 @@ namespace Glow
             NormalizeLook();
             Exclusions=Exclusions??"";
             if(Exclusions.Length>3000)Exclusions=Exclusions.Substring(0,3000);
+            BurstMs=Bound(BurstMs,20,100);BurstTime=Bound(BurstTime,250,3500);
             ProbeMs=Bound(ProbeMs,25,250);ConfirmMs=Bound(ConfirmMs,0,200);HoldUnknown=Bound(HoldUnknown,50,2000);
-            MaxHz=Bound(MaxHz,30,165);IdleSeconds=Bound(IdleSeconds,1,60);
+            NormalizeSmart();MaxHz=Bound(MaxHz,30,500);IdleSeconds=Bound(IdleSeconds,1,60);
             var hot=Keys;Keys=Shortcut.Defaults();
             if(hot!=null)for(int k=0;k<Math.Min(Keys.Length,hot.Length);k++)
                 if(hot[k]!=null&&Shortcut.Valid(hot[k].Mods,hot[k].Key))Keys[k]=hot[k];

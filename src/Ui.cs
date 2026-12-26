@@ -16,13 +16,17 @@ using System.Collections.Generic;
 
 namespace Glow
 {
-    internal static class Ui
+    internal static partial class Ui
     {
         internal const string Bg="#0B111B",Card="#141D2B",Border="#293546",Dim="#98A9BF",Fg="#ECF2FA",Green="#50E3C0",Active="#173534",Soft="#223044",Dark="#0C1421";
         public static ResourceDictionary Theme()
         {
             using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Theme.xaml"))
-                return (ResourceDictionary)XamlReader.Load(s);
+                using(var reader=new StreamReader(s)){
+                string xaml=reader.ReadToEnd();
+                if(Light)xaml=System.Text.RegularExpressions.Regex.Replace(xaml,@"#[a-fA-F0-9]{6,8}\b",m=>Tone(m.Value));
+                return (ResourceDictionary)XamlReader.Parse(xaml);
+            }
         }
         public static BitmapFrame Icon()
         {
@@ -41,7 +45,7 @@ namespace Glow
             w.SourceInitialized+=(s,e)=>{
                 try {
                     var hwnd=new WindowInteropHelper(w).Handle;
-                    int dark=1,round=2;
+                    int dark=Light?0:1,round=2;
                     Native.DwmSetWindowAttribute(hwnd,20,ref dark,4);
                     Native.DwmSetWindowAttribute(hwnd,33,ref round,4);
                 }catch{}
@@ -53,6 +57,7 @@ namespace Glow
         public static SolidColorBrush B(string hex)
         {
             if(hex==null)return null;
+            hex=Tone(hex);
             SolidColorBrush b;
             if(!brushes.TryGetValue(hex,out b)){
                 b=new SolidColorBrush(Color(hex));b.Freeze();

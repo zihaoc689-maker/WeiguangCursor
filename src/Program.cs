@@ -12,8 +12,8 @@ using System.Windows.Threading;
 [assembly: AssemblyProduct("微光 · Windows 鼠标指针")]
 [assembly: AssemblyDescription("自定义 Windows 鼠标指针、输入状态颜色和鼠标光效")]
 [assembly: AssemblyCompany("微光")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 [assembly: ComVisible(false)]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
@@ -99,7 +99,7 @@ namespace Glow
         }
     }
 
-    internal sealed class Session:IDisposable
+    internal sealed partial class Session:IDisposable
     {
         readonly Dispatcher dispatcher=Dispatcher.CurrentDispatcher;
         readonly DispatcherTimer monitor=new DispatcherTimer(DispatcherPriority.Background);
@@ -110,10 +110,15 @@ namespace Glow
         Tray tray;
         EventWaitHandle open,pause,quit;
         string fxKey,appliedKey;
+        readonly EnvironmentPolicy environment=new EnvironmentPolicy();
+        internal bool GamePaused {get;private set;}
+        internal bool OnBattery {get{return environment.OnBattery;}}
         readonly ModeFilter filter=new ModeFilter();
         HotkeyBank hotkeys;
         bool capturing;
         long motionAt;
+        IntPtr lastFocus;
+        bool warm;
         string manualFor,foreground="";
         internal Options Live {get;private set;}
         internal bool UsingSystem {get;private set;}
@@ -153,7 +158,7 @@ namespace Glow
             Updates=new Updater(preview);
             Updates.Changed+=()=>{if(!Closing){Desk?.ShowUpdateStatus();Status();}};
             Updates.Notice+=text=>{if(!Closing&&!FullScreen)tray?.NewVersion(text);};
-            S=preview?new Options():Store.Load();S.Normalize();Live=S;
+            S=preview?new Options():Store.Load();S.Normalize();Live=S;History=new EditHistory(S);
             monitor.Interval=TimeSpan.FromMilliseconds(125);
             monitor.Tick+=(sender,e)=>{
                 if(quit!=null&&quit.WaitOne(0)){Shutdown();return;}
@@ -167,6 +172,7 @@ namespace Glow
 
         internal void Start(bool minimized,bool paused)
         {
+            Ui.ApplyPalette(S.DeskTheme);
             if(!PreviewOnly){
                 open=new EventWaitHandle(false,EventResetMode.AutoReset,Names.Id+"Open");
                 pause=new EventWaitHandle(false,EventResetMode.AutoReset,Names.Id+"Pause");
@@ -260,9 +266,12 @@ namespace Glow
             Enabled=value;LastError=null;
             Refresh(true,true);Status();
         }
-        internal void Edited(bool delayCursor=false)
+        internal void Edited(bool delayCursor=false,object group=null)
         {
             S.Normalize();
+            if(!restoring)History.Record(S,group,Scene.Now);
+            Desk?.HistoryChanged();
+            if(ready)RequestPalette();
             hotkeys?.Apply(S,capturing);
             if(!PreviewOnly){
                 dirty=true;write.Stop();write.Start();
@@ -273,7 +282,7 @@ namespace Glow
         }
         internal void ChooseShape(int index)
         {
-            S.Shape=Options.Bound(index,0,Names.Shape.Length-1);Edited();Desk?.SettingsUpdated(true);
+            S.Shape=Options.Bound(index,0,Names.Shape.Length-1);Edited();Desk?.SettingsUpdated(false);
         }
         internal void ChooseScene(string id)
         {
@@ -337,11 +346,14 @@ namespace Glow
             if(resumeAt!=0&&Scene.Now>=resumeAt){resumeAt=0;force=true;}
             var h=Native.GetForegroundWindow();
             long now=Scene.Now;
-            if(now>=motionAt){allowMotion=Native.MotionAllowed();motionAt=now+2500;}
+            if(now>=motionAt){allowMotion=Native.MotionAllowed();motionAt=now+2500;if(S.DeskTheme==2)RequestPalette();}
             bool checkApp=!PreviewOnly&&(S.AutoRules||!string.IsNullOrWhiteSpace(S.Exclusions));
             string exe=checkApp?(h==IntPtr.Zero?foreground:probe.ProcessName(h)):"";
             bool sceneChange=ResolveScene(exe,edits);
-            var look=Live;
+            Native.Pt pt;
+            bool havePoint=Native.GetCursorPos(out pt);
+            bool policyChanged;
+            var look=environment.Resolve(S,Live,pt,now,edits||sceneChange||force,out policyChanged);
             bool excluded=Enabled&&!PreviewOnly&&S.Excluded(exe);
             Mode mode;
             if(look.FixedMode!=0||PreviewOnly){
@@ -354,27 +366,29 @@ namespace Glow
                     mode=filter.Update(h,sample,now,S);
                 }
             }
-            int interval=S.FastInput?S.ProbeMs:125;
+            int interval=Activity.Interval(S,S.SmartInput?Activity.Age():int.MaxValue,h!=lastFocus||Current!=mode);
+            lastFocus=h;
             if(filter.Wait>0)interval=Math.Min(interval,Math.Max(15,filter.Wait));
             if(!Enabled&&Desk?.IsVisible!=true)interval=160;
             if((int)monitor.Interval.TotalMilliseconds!=interval)monitor.Interval=TimeSpan.FromMilliseconds(interval);
-            bool full=Enabled&&!PreviewOnly&&look.FullScreen&&Native.Fullscreen(h);
+            bool screenFull=Enabled&&!PreviewOnly&&(look.FullScreen||S.GamePause)&&Native.Fullscreen(h);
+            bool full=screenFull&&look.FullScreen;
+            GamePaused=S.GamePause&&screenFull;
             bool reduced=look.Reduce&&!allowMotion;
-            bool effective=Enabled&&!excluded&&!look.SystemScheme&&!PreviewOnly;
-            bool changes=sceneChange||mode!=Current||full!=FullScreen||excluded!=Excluded||reduced!=MotionOff||effective!=lastEffective;
+            bool effective=Enabled&&!GamePaused&&!excluded&&!look.SystemScheme&&!PreviewOnly;
+            bool changes=policyChanged||sceneChange||mode!=Current||full!=FullScreen||excluded!=Excluded||reduced!=MotionOff||effective!=lastEffective;
             Current=mode;FullScreen=full;Excluded=excluded;MotionOff=reduced;
-            lastEffective=effective;UsingSystem=look.SystemScheme;
+            lastEffective=effective;UsingSystem=look.SystemScheme||GamePaused;
             if(effective){
                 float zoom=1;
-                Native.Pt pt;
-                if(Native.GetCursorPos(out pt))zoom=Native.MonitorScale(pt);
+                if(havePoint)zoom=Native.MonitorScale(pt);
                 string rgb=look.Accent(mode);
                 var req=new CursorRequest(look,rgb,zoom,!reduced);
-                if(force||(appliedKey!=req.Key&&Scene.Now>=cursorNotBefore)){
-                    cursors.Change(req,force);appliedKey=req.Key;
+                if(force||warm!=look.WarmColors||(appliedKey!=req.Key&&Scene.Now>=cursorNotBefore)){
+                    cursors.Change(req,force||warm!=look.WarmColors);appliedKey=req.Key;warm=look.WarmColors;
                 }
                 var fk=rgb+"/"+zoom+"/"+full+"/"+reduced+"/"+look.Selected+"/"+S.EffectsMuted;
-                if(edits||sceneChange||fxKey!=fk){
+                if(policyChanged||edits||sceneChange||fxKey!=fk){
                     fx.Set(new FxConfig(look,rgb,look.DpiScale?zoom:1,!full&&!reduced&&!S.EffectsMuted));fxKey=fk;
                 }
                 active=true;

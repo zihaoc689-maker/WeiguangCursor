@@ -73,11 +73,34 @@ namespace Glow
         public int Shape,Size,Cycle;
         public bool Animated;
         public string Rgb;
-        public string Key {get {return Shape+"/"+Size+"/"+Cycle+"/"+Rgb+"/"+Animated;}}
+        public string Key {get;private set;}
+        readonly CursorSpec[] specs;
+        internal readonly string[] Colors;
+        readonly string design;
+        internal CursorSpec Spec(Role role)
+        {
+            return specs!=null?specs[(int)role]:new CursorSpec{Family=Shape,Size=Size,Period=Cycle,Animated=Animated};
+        }
+        CursorRequest(CursorRequest source,string color)
+        {
+            specs=source.specs;Shape=source.Shape;Size=source.Size;Cycle=source.Cycle;
+            Animated=source.Animated;Rgb=color;design=source.design;Key=color+design;
+        }
+        internal CursorRequest Recolor(string color){return new CursorRequest(this,color);}
         public CursorRequest(Options s,string accent,float dpi,bool motion)
         {
             Shape=s.Shape;Size=s.PixelSize(dpi);Cycle=s.Cycle;
             Rgb=accent;Animated=s.Animations&&motion;
+            if(s.Mixed&&s.Mix!=null){
+                specs=new CursorSpec[Roles.SystemRoles.Length];
+                var b=new System.Text.StringBuilder("mixed");
+                foreach(Role role in Roles.SystemRoles){
+                    var spec=s.Resolve(role,dpi,motion);specs[(int)role]=spec;spec.Append(b);
+                }
+                design=b.ToString();
+            }else design="/"+Shape+"/"+Size+"/"+Cycle+"/"+Animated;
+            Key=accent+design;
+            if(s.WarmColors&&s.FixedMode==0)Colors=new[]{s.Chinese,s.English,s.Caps};
         }
     }
 
@@ -91,7 +114,7 @@ namespace Glow
             var pack=new CursorPack {Key=next.Key};
             foreach(var role in Roles.SystemRoles){
                 if(cancel())return null;
-                var a=Codec.Create(next.Shape,next.Size,next.Rgb,role,next.Animated,next.Cycle);
+                var a=next.Spec(role).Create(role,next.Rgb);
                 pack.Items.Add(a);pack.Bytes+=a.Still.Length+(a.Animation?.Length??0);
             }
             return pack;
@@ -195,6 +218,32 @@ namespace Glow
             }
             return pack;
         }
+        void Warm(CursorRequest r,CursorPack current,int version)
+        {
+            if(r.Colors==null||current.Bytes>9*1024*1024)return;
+            // This is speculative work only. A changed request cancels even
+            // while waiting, and failure cannot disable the current pack.
+            for(int i=0;i<4;i++){
+                if(Volatile.Read(ref generation)!=version)return;
+                Thread.Sleep(30);
+            }
+            foreach(string color in r.Colors){
+                if(color==r.Rgb)continue;
+                if(Volatile.Read(ref generation)!=version)return;
+                var candidate=r.Recolor(color);
+                try{
+                    if(cache.Exists(x=>x.Key==candidate.Key))continue;
+                    var spare=CursorPack.Build(candidate,()=>Volatile.Read(ref generation)!=version);
+                    if(spare==null)return;
+                    int total=spare.Bytes;
+                    foreach(var item in cache)total+=item.Bytes;
+                    while(cache.Count>1&&(cache.Count>=5||total>32*1024*1024)){
+                        total-=cache[cache.Count-1].Bytes;cache.RemoveAt(cache.Count-1);
+                    }
+                    if(total<=32*1024*1024)cache.Insert(1,spare);
+                }catch(Exception){return;}
+            }
+        }
         void Loop()
         {
             while(wake.WaitOne()){
@@ -240,6 +289,7 @@ namespace Glow
                         }
                     }
                     success?.Invoke(applied);
+                    Warm(r,pack,v);
                 }
                 catch(Exception ex){
                     bool report=false;

@@ -24,13 +24,14 @@ namespace Glow
 
         // No deletion of the original binary. A successful child archives it
         // after the parent shuts down. A failed launch restores it immediately.
-        internal static void Swap(Release release,string target,Action<string> launch)
+        internal static void Swap(Release release,string target,Action<string> launch,string source=null)
         {
-            if(!release.Matches(release.FileName))throw new InvalidDataException("安装前校验失败，请重新下载。");
+            source=source??release.FileName;
+            if(!release.Matches(source))throw new InvalidDataException("安装前校验失败，请重新下载。");
             string id=Guid.NewGuid().ToString("N");
             string temp=Path.Combine(Path.GetDirectoryName(target),"wg-"+id+".tmp"),backup=Backup(target,id);
             try{
-                File.Copy(release.FileName,temp,false);
+                File.Copy(source,temp,false);
                 if(!release.Matches(temp))throw new InvalidDataException("复制后校验失败，未更改程序。");
                 try{
                     File.Replace(temp,target,backup);

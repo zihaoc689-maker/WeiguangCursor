@@ -24,13 +24,29 @@ namespace Glow
         readonly Tint[] palette=new Tint[513];
         bool varying;
         FxConfig last;
+        Color prior,current,blended;
+        long switched=-10000;
+        int style;float texture;
+        double walked,flyClock;
+        static Color Interpolate(Color a,Color b,float t)
+        {
+            return Color.FromArgb((int)(a.R+(b.R-a.R)*t+.5f),(int)(a.G+(b.G-a.G)*t+.5f),(int)(a.B+(b.B-a.B)*t+.5f));
+        }
         void Palette(FxConfig cfg,long now)
         {
             var o=cfg.O;
-            varying=o.Gradient||o.Flow;
-            if(!varying||(!o.Flow&&last==cfg))return;
+            style=o.TrailStyle;texture=o.InkGrain*.01f;
+            if(current!=cfg.Trail){
+                prior=blended.IsEmpty?cfg.Trail:blended;current=cfg.Trail;switched=now;
+            }
+            float k=o.ColorBlend?Sat((now-switched)/(float)o.BlendTime):1;
+            var next=Interpolate(prior,current,k*k*(3-2*k));
+            if(blended!=next)last=null;
+            blended=next;red=blended.R/255f;green=blended.G/255f;blue=blended.B/255f;
+            varying=o.Gradient||o.Flow||style==3||style==4||style==5;
+            if(!varying||(!o.Flow&&style!=3&&last==cfg))return;
             last=cfg;
-            Color start=cfg.Trail,middle=FxConfig.Parse(o.GradientMiddle),end=FxConfig.Parse(o.GradientEnd);
+            Color start=blended,middle=FxConfig.Parse(o.GradientMiddle),end=FxConfig.Parse(o.GradientEnd);
             float split=o.GradientStop*.01f;
             double phase=(now%o.FlowPeriod)/(double)o.FlowPeriod;
             for(int i=0;i<palette.Length;i++){
@@ -44,11 +60,22 @@ namespace Glow
                 float g=o.Gradient?(a.G+(b.G-a.G)*t)/255:green;
                 float bluePart=o.Gradient?(a.B+(b.B-a.B)*t)/255:blue;
                 float beam=1,light=0;
+                if(style==3){
+                    // Smooth prismatic shift with a travelling band of light.
+                    double a0=2*Math.PI*(x*1.11-(now%o.AuroraCycle)/(double)o.AuroraCycle);
+                    float t0=.01f*o.AuroraSpan;
+                    float strength=.85f*t0;
+                    r=r*(1-strength)+strength*(.50f+.42f*(float)Math.Cos(a0));
+                    g=g*(1-strength)+strength*(.62f+.37f*(float)Math.Cos(a0+2.12));
+                    bluePart=bluePart*(1-strength)+strength*(.66f+.34f*(float)Math.Cos(a0+4.18));
+                    light=.16f*t0;
+                }else if(style==4)light=.37f*(float)Math.Exp(-42*x);
+                else if(style==5)light=-.2f;
                 if(o.Flow){
                     double pulse=.5+.5*Math.Cos(2*Math.PI*(x*o.FlowBands-phase));
                     float strength=o.FlowDepth*.01f;
                     beam=1-strength*(1-(float)(pulse*pulse))*.78f;
-                    light=.32f*strength*(float)(pulse*pulse*pulse);
+                    light=Math.Min(.75f,light+.32f*strength*(float)(pulse*pulse*pulse));
                 }
                 palette[i]=new Tint{R=r,G=g,B=bluePart,Gain=beam,Light=light};
             }
@@ -79,6 +106,10 @@ namespace Glow
             if(varying){
                 var color=palette[(int)(Sat(mix)*512+.5f)];
                 cr=color.R;cg=color.G;cb=color.B;fade*=color.Gain;extra=color.Light;
+            }
+            if(style==5&&texture>0&&half>.2f){
+                float band=distance/(half+.05f);
+                fade*=1-.57f*texture*Sat(band*1.55f)*(float)Math.Pow(Math.Cos(band*14.0+mix*1.4),4);
             }
             int a=(int)(power*fade*fill+.5f);
             if(a<=(int)((uint)pixels[index]>>24))return;
@@ -189,6 +220,19 @@ namespace Glow
                     x-=(after.Y-before.Y)*gap;y+=(after.X-before.X)*gap;
                 }
                 if(count>0&&Abs(x-points[count-1].X)+Abs(y-points[count-1].Y)<.0005f)continue;
+                // Collapse only sub-pixel deviations on long strokes. Also bound
+                // interpolation of style, so tapered widths and bright knots survive.
+                if(count>=2&&total*scale>330&&style!=5){
+                    var a=points[count-2];var b=points[count-1];
+                    float dx=x-a.X,dy=y-a.Y,s=dx*dx+dy*dy;
+                    if(s>1&&s<289){
+                        float bx=b.X-a.X,by=b.Y-a.Y,cross=bx*dy-by*dx;
+                        float fraction=(bx*dx+by*dy)/s;
+                        if(fraction>.01f&&fraction<.99f&&cross*cross<s*.0036f&&
+                            Abs(b.F-(a.F+(p.Fade-a.F)*fraction))<.0035f&&
+                            Abs(b.Width-(a.Width+(p.Width-a.Width)*fraction))<.0035f)count--;
+                    }
+                }
                 points[count++]=new Edge{X=x,Y=y,F=p.Fade,Width=p.Width,Mix=p.Mix};
             }
             return count;
@@ -209,17 +253,40 @@ namespace Glow
                         next+=step;
                     }
                 }
+            }else if(style==6){
+                SetBrush(Math.Max(1.9f*z,w*.86f),spread*1.34f);
+                double spacing=cfg.Zoom*cfg.O.FireflyGap;
+                double index=Math.Floor(walked/spacing);
+                double next=walked-index*spacing;
+                for(int i=1;i<curve.Count;i++){
+                    var p=curve[i-1];var q=curve[i];
+                    while(next<q.Distance){
+                        float u=Sat((float)(next-p.Distance)/Math.Max(.001f,q.Distance-p.Distance));
+                        double phase=index*2.399963+flyClock;
+                        float age=p.Mix+(q.Mix-p.Mix)*u;
+                        float drift=cfg.O.FireflyDrift*z*(float)Math.Sqrt(age);
+                        float x=(p.X+u*(q.X-p.X))*scale+tx+drift*(float)Math.Cos(phase);
+                        float y=(p.Y+u*(q.Y-p.Y))*scale+ty+drift*(float)Math.Sin(phase*.79);
+                        float blink=.68f+.32f*(float)Math.Sin(phase*2);
+                        Star(x,y,(p.Fade+u*(q.Fade-p.Fade))*blink,(p.Width+u*(q.Width-p.Width))*(.6f+.6f*blink),age);
+                        next+=spacing;index--;
+                    }
+                }
             }else if(style==2){
                 SetBrush(w*.52f,spread*.52f);
                 float gap=1.2f*z+w*.62f;
                 Stroke(Path(curve,scale,tx,ty,gap));
                 Stroke(Path(curve,scale,tx,ty,-gap));
             }else{
-                SetBrush(w,spread);
+                SetBrush(w,spread*(style==3?1.55f:style==5?.22f:1));
                 Stroke(Path(curve,scale,tx,ty,0));
+                if(style==4){
+                    var a=curve[0];SetBrush(w,spread*1.38f);
+                    Star(a.X*scale+tx,a.Y*scale+ty,a.Fade,a.Width,0);
+                }
             }
         }
-        public void Draw(Graphics g,FxConfig cfg,List<Trail.Vertex> curve,Rectangle bounds,long now)
+        public void Draw(Graphics g,FxConfig cfg,List<Trail.Vertex> curve,Rectangle bounds,long now,double distance=0)
         {
             // Overlay coordinates are translated screen pixels. The settings
             // preview uses a positive, uniform DPI scale. Rasterise natively
@@ -233,7 +300,8 @@ namespace Glow
             int left=(int)Math.Floor(clip.Left*scale+tx),top=(int)Math.Floor(clip.Top*scale+ty);
             int right=(int)Math.Ceiling(clip.Right*scale+tx),bottom=(int)Math.Ceiling(clip.Bottom*scale+ty);
             if(points.Length<curve.Count)points=new Edge[curve.Count+128];
-            red=cfg.Trail.R/255f;green=cfg.Trail.G/255f;blue=cfg.Trail.B/255f;
+            walked=distance;
+            flyClock=(now%cfg.O.FireflyCycle)*2*Math.PI/cfg.O.FireflyCycle;
             power=cfg.O.TrailPower*2.55f;Palette(cfg,now);
             const int tile=1024;
             int want=Math.Min(tile,right-left)*Math.Min(tile,bottom-top);
@@ -246,12 +314,34 @@ namespace Glow
                 g.ResetTransform();
                 g.InterpolationMode=InterpolationMode.NearestNeighbor;
                 g.PixelOffsetMode=PixelOffsetMode.Half;
-                for(int y=top;y<bottom;y+=tile)for(int x=left;x<right;x+=tile){
-                    width=Math.Min(tile,right-x);height=Math.Min(tile,bottom-y);
+                // Long diagonal traces occupy a small part of their bounding box.
+                // Restrict each band to the x extent of intersecting chords.
+                int band=(right-left)*(bottom-top)>145000?192:tile;
+                float pad=(6+cfg.Zoom*(cfg.O.TrailWidth*.23f+cfg.O.TrailGlow*1.6f+
+                    (style==6?cfg.O.FireflyDrift:0)+3))*scale+2;
+                for(int y=top;y<bottom;y+=band){
+                    int low=left,high=right;
+                    if(band!=tile){
+                        float min=float.MaxValue,max=float.MinValue;
+                        var a=curve[0];
+                        for(int i=1;i<curve.Count;i++){
+                            var b=curve[i];
+                            if(Math.Max(a.Y,b.Y)*scale+ty>=y-pad&&Math.Min(a.Y,b.Y)*scale+ty<=y+band+pad){
+                                min=Math.Min(min,Math.Min(a.X,b.X));max=Math.Max(max,Math.Max(a.X,b.X));
+                            }
+                            a=b;
+                        }
+                        if(max<min)continue;
+                        low=Math.Max(left,(int)Math.Floor(min*scale+tx-pad));
+                        high=Math.Min(right,(int)Math.Ceiling(max*scale+tx+pad));
+                    }
+                    for(int x=low;x<high;x+=tile){
+                    width=Math.Min(tile,high-x);height=Math.Min(band,bottom-y);
                     Array.Clear(pixels,0,width*height);
                     Paint(cfg,curve,scale,tx-x,ty-y);
                     using(var bmp=new Bitmap(width,height,width*4,PixelFormat.Format32bppPArgb,pin.AddrOfPinnedObject()))
                         g.DrawImageUnscaled(bmp,x,y);
+                    }
                 }
             } finally{
                 pin.Free();g.Restore(state);

@@ -46,7 +46,7 @@ namespace Glow
             var palette=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Columns=10};
             foreach(var swatch in new[]{"#FF4050","#FF8C40","#FFCC35","#20CE74","#35E4C3","#24BCFF","#3385FF","#985DFF","#F254AF","#F5F8FF"}){
                 string rgb=swatch;
-                var dot=Ui.Box(null,rgb,"#4BFFFFFF",6);dot.Width=27;dot.Height=26;
+                var dot=Ui.Box(null,rgb,"#4BFFFFFF",6);dot.Background=Ui.Raw(rgb);dot.Width=27;dot.Height=26;
                 var b=Ui.Button(dot,()=>Load(rgb),true).Name(rgb);b.Padding=new Thickness(0);b.Height=30;
                 palette.Children.Add(b);
             }
@@ -105,4 +105,3 @@ namespace Glow
         }
     }
 }
-

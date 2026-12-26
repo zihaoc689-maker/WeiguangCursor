@@ -45,13 +45,13 @@ namespace Glow
         [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern bool EnumDisplaySettings(string device,int mode,ref DeviceMode info);
         IntPtr monitor;
         long checkedAt=-10000;
-        int hz=60;
+        int hz=60,cap=165;
         bool wake;
         internal void Request(){wake=true;}
-        internal int Rate(Native.Pt p,long now)
+        internal int Rate(Native.Pt p,long now,int limit=165)
         {
             IntPtr current=Native.MonitorFromPoint(p,2);
-            if(current==monitor && now-checkedAt<5000)return hz;
+            if(limit==cap&&current==monitor && now-checkedAt<5000)return hz;
             checkedAt=now;monitor=current;
             var info=new MonitorEx{Size=Marshal.SizeOf(typeof(MonitorEx))};
             var mode=new DeviceMode{Size=220};
@@ -59,7 +59,7 @@ namespace Glow
             if(GetMonitorInfo(current,ref info)&&EnumDisplaySettings(info.Name,-1,ref mode)&&mode.Frequency>=30&&mode.Frequency<=1000)
                 rate=(int)mode.Frequency;
             // Use a whole refresh divisor on very fast displays.
-            hz=rate/((rate+164)/165);
+            cap=Math.Max(30,limit);hz=rate/((rate+cap-1)/cap);
             return hz;
         }
 

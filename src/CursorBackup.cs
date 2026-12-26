@@ -35,6 +35,11 @@ namespace Glow
         }
         public CursorBackup()
         {
+#if DESKTOP_TEST
+            // The simulator has its own cursor table. Sampling the live
+            // desktop here would mix another running app's feedback into it.
+            profile=null;scale=Native.MonitorScale(new Native.Pt(0,0));
+#else
             profile=Scheme();
             scale=Native.MonitorScale(new Native.Pt(0,0));
             foreach(var role in Roles.SystemRoles){
@@ -47,6 +52,7 @@ namespace Glow
                 var copy=CopyImage(h,2,0,0,0);
                 if(copy!=IntPtr.Zero&&copy!=h)originals.Add(id,copy);
             }
+#endif
         }
         static void Release(Native.IconInfo info)
         {

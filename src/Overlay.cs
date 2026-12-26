@@ -50,7 +50,7 @@ namespace Glow
             painter=Graphics.FromImage(buffer);
             width=targetW;height=targetH;
         }
-        internal void Present(Scene scene,long now,FxConfig cfg,Rectangle box)
+        internal void Present(Scene scene,long now,FxConfig cfg,Rectangle box,byte opacity=255)
         {
             if(box.Width<1||box.Height<1){Hide();return;}
             Ensure(box.Width,box.Height);
@@ -61,7 +61,7 @@ namespace Glow
             var pos=new Native.Pt(box.X,box.Y);
             var size=new Native.Pt(box.Width,box.Height);
             var zero=new Native.Pt(0,0);
-            var blend=new Native.Blend{Opacity=255,Alpha=1};
+            var blend=new Native.Blend{Opacity=opacity,Alpha=1};
             if(!Native.UpdateLayeredWindow(hwnd,IntPtr.Zero,ref pos,ref size,dc,ref zero,0,ref blend,2))
                 throw new Win32Exception(Marshal.GetLastWin32Error());
             if(!visible){
@@ -134,7 +134,12 @@ namespace Glow
             static readonly uint rawSize=(uint)Marshal.SizeOf(typeof(Native.RawMouse));
             static readonly uint regSize=(uint)Marshal.SizeOf(typeof(Native.RawDevice));
             static readonly int cursorSize=Marshal.SizeOf(typeof(Native.CursorInfo));
-            readonly IntPtr text,cross;
+            readonly IntPtr text,cross,hand;
+            readonly TypingFade typing=new TypingFade();
+            readonly System.Collections.Generic.HashSet<IntPtr> standard=new System.Collections.Generic.HashSet<IntPtr>();
+            IntPtr panFocus,cursor;
+            bool typingDim,wasPrecise;
+            long lastMouse=-1000;
             readonly PressMotion press=new PressMotion();
             bool registered,steady,suspended,ctrl,modified,trimmed,lit;
             long lastAction,feedbackAt=-100;
@@ -153,6 +158,8 @@ namespace Glow
                 layer=new LayerSurface(Handle);
                 text=Native.LoadCursor(IntPtr.Zero,new IntPtr(32513));
                 cross=Native.LoadCursor(IntPtr.Zero,new IntPtr(32515));
+                hand=Native.LoadCursor(IntPtr.Zero,new IntPtr(32649));
+                foreach(uint code in Roles.Id)standard.Add(Native.LoadCursor(IntPtr.Zero,new IntPtr(code)));
                 registered=Native.RegisterRawInputDevices(new[]{new Native.RawDevice {Page=1,Usage=2,Flags=0x100,Hwnd=Handle}},1,regSize);
             }
             internal void Run()
@@ -165,42 +172,54 @@ namespace Glow
                 lastAction=now;trimmed=false;
                 press.Set(i,down,now,config.O);
                 clock.Request();
-                if(down&&now-latestClick[i]>15){
-                    latestClick[i]=now;scene.Click(pt.X,pt.Y,now,i,config);
-                    steady=false;clock.Request();
-                }
+                bool normal=down&&now-latestClick[i]>15;
+                if(normal)latestClick[i]=now;
+                if(down&&i==2&&config.O.PanMark)panFocus=Native.GetForegroundWindow();
+                scene.InputButton(i,down,pt.X,pt.Y,now,config,true,cursor!=hand,normal);
+                steady=false;lastMouse=now;
                 pressed[i]=down;
             }
             void Sample(Native.CursorInfo ci,long now)
             {
+                cursor=ci.Cursor;
                 var p=ci.Screen;
-                if(p.X==lastX&&p.Y==lastY)return;
                 bool precise=config.O.Precise&&(ci.Cursor==text||ci.Cursor==cross);
+                if(p.X==lastX&&p.Y==lastY){
+                    if(precise&&!wasPrecise){scene.Move(p.X,p.Y,now,config,false);steady=false;}
+                    wasPrecise=precise;return;
+                }
+                wasPrecise=precise;
                 scene.Move(p.X,p.Y,now,config,!precise);
-                lastX=p.X;lastY=p.Y;steady=false;lastAction=now;trimmed=false;
+                lastX=p.X;lastY=p.Y;steady=false;lastMouse=lastAction=now;trimmed=false;
                 clock.Request();
             }
             void Raw(IntPtr raw)
             {
                 if(config==null||config!=owner.next||!config.Enabled||owner.InPreview||suspended)return;
                 var o=config.O;
-                bool feedback=o.Press||o.Spring||o.HideResting;
-                if(!o.Click&&!o.Trail&&!o.Halo&&!feedback)return;
+                bool feedback=o.Press||o.Spring||o.HideResting||o.TypeDim;
+                bool extras=o.AnyGestures()||o.PanMark||o.Present||o.DragDim;
+                if(!o.Click&&!o.Trail&&!o.Halo&&!feedback&&!extras)return;
                 Native.RawMouse data;
                 uint size=rawSize;
                 uint bytes=Native.GetRawInputData(raw,0x10000003,out data,ref size,header);
                 if(bytes!=rawSize||data.Type!=0)return;
-                bool button=(o.Click||feedback)&&(data.Buttons&63)!=0;
+                bool button=(o.Click||feedback||extras)&&(data.Buttons&63)!=0;
+                bool wheel=(data.Buttons&0xc00)!=0;
                 long now=Scene.Now;
                 // WM_INPUT is a signal to sample. Adding raw deltas would
                 // miss Windows acceleration and drift away from the pointer.
-                bool move=(o.Trail||o.Halo||o.HideResting)&&(data.Dx!=0||data.Dy!=0||(data.Flags&1)!=0)
+                bool move=(o.Trail||o.Halo||o.HideResting||extras||o.TypeDim)&&(data.Dx!=0||data.Dy!=0||(data.Flags&1)!=0)
                     &&now-lastSample>=(o.Economy?4:1);
-                if(o.HideResting&&data.Buttons!=0){lastAction=now;clock.Request();}
-                if(!move&&!button)return;
+                if((o.TypeDim||o.HideResting)&&data.Buttons!=0){lastMouse=lastAction=now;clock.Request();}
+                if(!move&&!button&&!wheel)return;
                 var ci=new Native.CursorInfo{Size=cursorSize};
                 if(!Native.GetCursorInfo(ref ci)||ci.Flags!=1)return;
                 Sample(ci,now);lastSample=now;
+                if(wheel){
+                    scene.Wheel(ci.Screen.X,ci.Screen.Y,now,unchecked((short)data.Data),(data.Buttons&0x800)!=0,config);
+                    steady=false;lastMouse=lastAction=now;clock.Request();
+                }
                 if(!button)return;
                 for(int i=0;i<3;i++){
                     if((data.Buttons&(1<<(i*2)))!=0)Button(i,true,now,ci.Screen);
@@ -225,8 +244,8 @@ namespace Glow
             {
                 if(owner.pointers==null)return;
                 bool hide=o.HideResting&&!pressed[0]&&!pressed[1]&&!pressed[2]&&now-lastAction>=o.HideAfter;
-                if(!hide&&!modified&&!press.Running&&!press.Held)return;
-                int scale=hide?0:(int)Math.Round(press.Scale(now)*100);
+                if(!hide&&!modified&&!typingDim&&!press.Running&&!press.Held)return;
+                int scale=hide?0:typingDim?-o.TypePower:(int)Math.Round(press.Scale(now)*100);
                 if(scale==100&&!modified)return;
                 // Feedback changes at most one installed role. Steady positions
                 // and repeated scales are cached by CursorService.
@@ -236,21 +255,25 @@ namespace Glow
             }
             internal static int Limit(int rate,Options o)
             {
-                return o.Economy?30:o.FrameLimit?Math.Min(rate,o.MaxHz):rate;
+                return Math.Min(o.Economy?Math.Min(rate,30):rate,o.FrameLimit?o.MaxHz:rate);
             }
             int Next(Options o,Native.Pt p,long now)
             {
-                if(!steady||press.Running)return Limit(clock.Rate(p,now),o);
+                if(!steady||press.Running){
+                    int rate=Limit(clock.Rate(p,now,o.HighRefresh?o.RefreshMax:165),o);
+                    if(o.DynamicFrames&&now-lastAction>=o.DynamicAfter&&!press.Running)rate=Math.Min(o.StillRate,rate);
+                    return rate;
+                }
                 if(!lit&&o.IdleSaver&&now-lastAction>=o.IdleSeconds*1000L){
                     if(!trimmed){scene.Release();layer.Release();trimmed=true;}
-                    if(registered&&!o.Locator&&!modified&&!press.Held)return -125;
+                    if(registered&&!o.Locator&&!modified&&!press.Held&&!o.TypeDim&&!scene.Pending(o))return -125;
                 }
                 return -16;
             }
             void Idle()
             {
                 if(!suspended){
-                    RestorePointer();scene.Clear();layer.Hide();lit=false;steady=false;
+                    RestorePointer();typing.Reset();typingDim=false;scene.Clear();layer.Hide();lit=false;steady=false;
                     if(config!=null&&config.O.IdleSaver){scene.Release();layer.Release();trimmed=true;}
                     lastX=lastY=int.MinValue;lastSample=-1;
                     for(int i=0;i<3;i++)pressed[i]=false;
@@ -276,8 +299,9 @@ namespace Glow
                 bool locate=Interlocked.Exchange(ref owner.locate,0)!=0;
                 if(cfg==null||!cfg.Enabled||owner.InPreview){Idle();return -500;}
                 var o=cfg.O;
-                bool feedback=o.Press||o.Spring||o.HideResting;
-                if(!(o.Trail||o.Click||o.Locator||o.Halo||feedback||locate||lit)){Idle();return -500;}
+                bool feedback=o.Press||o.Spring||o.HideResting||o.TypeDim;
+                bool extras=o.AnyGestures()||o.PanMark||o.Present||o.DragDim;
+                if(!(o.Trail||o.Click||o.Locator||o.Halo||feedback||extras||locate||lit)){Idle();return -500;}
                 var ci=new Native.CursorInfo {Size=cursorSize};
                 if(!Native.GetCursorInfo(ref ci)||ci.Flags!=1){Idle();return -16;}
                 var p=ci.Screen;
@@ -285,7 +309,7 @@ namespace Glow
                 bool wake=suspended;
                 suspended=false;
                 Sample(ci,now);
-                if(o.Click||feedback){
+                if(o.Click||feedback||extras){
                     for(int i=0;i<3;i++){
                         bool down=Native.GetAsyncKeyState(keys[i])<0;
                         if(wake)pressed[i]=down;
@@ -301,11 +325,25 @@ namespace Glow
                     ctrl=held;
                 }
                 if(locate){scene.Click(p.X,p.Y,now,-1,cfg);steady=false;lastAction=now;trimmed=false;}
+                if(scene.Panning){
+                    scene.CheckPan(now,ci.Cursor!=IntPtr.Zero&&!standard.Contains(ci.Cursor),
+                        Native.GetAsyncKeyState(0x1b)<0||panFocus!=Native.GetForegroundWindow());
+                    steady=false;
+                }
+                if(o.TypeDim||typingDim){
+                    bool dim=typing.Test(now,Activity.LastTick(),now-lastMouse<55||pressed[0]||pressed[1]||pressed[2],
+                        !o.TypeOnlyText||TypingFade.Editing(ci.Cursor,text),o);
+                    if(dim!=typingDim){typingDim=dim;steady=false;}
+                }
                 if(feedback||modified)AnimatePointer(ci,now,o);
                 if(steady)return Next(o,p,now);
                 Rectangle b=scene.Measure(now,cfg);
-                if(b.IsEmpty){layer.Hide();lit=false;steady=true;return Next(o,p,now);}
-                layer.Present(scene,now,cfg,b);lit=true;
+                if(b.IsEmpty){
+                    layer.Hide();lit=false;steady=!scene.Pending(o);
+                    if(!steady&&!press.Running)return -16;
+                    return Next(o,p,now);
+                }
+                layer.Present(scene,now,cfg,b,typingDim?(byte)(o.TypePower*255/100):(byte)255);lit=true;
                 steady=scene.Steady(now,cfg);
                 return Next(o,p,now);
             }

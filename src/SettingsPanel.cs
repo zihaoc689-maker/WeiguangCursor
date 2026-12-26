@@ -14,9 +14,9 @@ namespace Glow
 {
     internal sealed partial class WindowDesk
     {
-        void Changed(bool delay=false)
+        void Changed(bool delay=false,object group=null)
         {
-            session.Edited(delay);UpdateArt();UpdateStatus();
+            session.Edited(delay,group);UpdateArt();UpdateStatus();
         }
         void Add(UIElement el){form.Children.Add(el);}
         void Section(string title,string action=null,Action handle=null)
@@ -47,7 +47,7 @@ namespace Glow
             };
             t.Name(label);Add(t);return t;
         }
-        void Range(string label,int first,int min,int max,int step,string unit,Action<int> change,bool decimalPoint=false,bool enable=true,bool delay=false)
+        void Range(string label,int first,int min,int max,int step,string unit,Action<int> change,bool decimalPoint=false,bool enable=true,bool delay=false,int? reset=null)
         {
             Func<int,string> fmt=n=>decimalPoint?(n/10.0).ToString("0.0",CultureInfo.InvariantCulture):n.ToString();
             var line=Ui.Grid("39","88,*,51,26");
@@ -75,20 +75,27 @@ namespace Glow
                 if(e.Key==Key.Escape){box.Text=fmt((int)slider.Value);slider.Focus();e.Handled=true;}
             };
             slider.ValueChanged+=(s,e)=>{
-                int v=(int)Math.Round(slider.Value);box.Text=fmt(v);change(v);Changed(delay);
+                int v=(int)Math.Round(slider.Value);box.Text=fmt(v);change(v);Changed(delay,slider);
             };
+            if(reset.HasValue){
+                string tip="单项还原 · "+fmt(reset.Value)+" "+unit;
+                var menu=new ContextMenu();var item=new MenuItem{Header=tip};
+                item.Click+=(s,e)=>slider.Value=reset.Value;
+                menu.Items.Add(item);line.ContextMenu=menu;
+                Ui.Tip(line,"右键可单独还原此项");
+            }
             line.IsEnabled=enable;if(!enable)line.Opacity=.48;
             Add(line);
         }
         void Choices(string label,string[] labels,int selected,Action<int> change)
         {
             var g=Ui.Grid("43","84,*");
-            g.Put(Ui.Text(label));g.Put(new Segments(labels,selected,i=>{change(i);Changed();if(labels==Names.ClickPaces)Stage.ReplayClicks(inkOrder[inkPage]);},33,12.5),0,1);
+            g.Put(Ui.Text(label));g.Put(new Segments(labels,selected,i=>{change(i);Changed();if(labels==Names.ClickPaces&&detail==""&&inkPage<4)Stage.ReplayClicks(inkOrder[inkPage]);},33,12.5),0,1);
             Add(g);
         }
         void Swatch(string caption,string color,Action<string> change,string suffix=null)
         {
-            var sw=Ui.Box(null,color,"#45FFFFFF",5);
+            var sw=Ui.Box(null,color,"#45FFFFFF",5);sw.Background=Ui.Raw(color);
             sw.Width=35;sw.Height=18;sw.VerticalAlignment=VerticalAlignment.Center;
             var hex=Ui.Text(color,12.5,"#DFE9F4");
             hex.FontFamily=Ui.Mono;hex.Width=76;
@@ -126,12 +133,12 @@ namespace Glow
                 var d=new Options();o.Press=o.Spring=false;o.PressLeft=o.PressRight=o.PressMiddle=true;
                 o.PressDepth=d.PressDepth;o.PressTime=d.PressTime;o.ReturnTime=d.ReturnTime;o.Overshoot=d.Overshoot;
             }),"按下鼠标时指针缩小，尖端保持在点击位置。",true);
-            Range("收缩幅度",o.PressDepth,3,36,1,"%",v=>o.PressDepth=v,false,o.Press);
-            Range("按下时长",o.PressTime,30,240,1,"ms",v=>o.PressTime=v,false,o.Press);
+            Range("收缩幅度",o.PressDepth,3,36,1,"%",v=>o.PressDepth=v,false,o.Press,reset:Defaults.PressDepth);
+            Range("按下时长",o.PressTime,30,240,1,"ms",v=>o.PressTime=v,false,o.Press,reset:Defaults.PressTime);
             Divider(true);
             Toggle("松开回弹",o.Spring,v=>o.Spring=v,"松开时稍微放大指针再回到原尺寸。可独立使用。",true);
-            Range("回弹幅度",o.Overshoot,1,10,1,"%",v=>o.Overshoot=v,false,o.Spring);
-            Range("恢复时长",o.ReturnTime,60,600,1,"ms",v=>o.ReturnTime=v,false,o.Spring||o.Press);
+            Range("回弹幅度",o.Overshoot,1,10,1,"%",v=>o.Overshoot=v,false,o.Spring,reset:Defaults.Overshoot);
+            Range("恢复时长",o.ReturnTime,60,600,1,"ms",v=>o.ReturnTime=v,false,o.Spring||o.Press,reset:Defaults.ReturnTime);
             Divider(true);
             Toggle("左键反馈",o.PressLeft,v=>o.PressLeft=v);
             Toggle("中键反馈",o.PressMiddle,v=>o.PressMiddle=v);
@@ -143,9 +150,12 @@ namespace Glow
             double y=keep?scroll.VerticalOffset:0;
             form.Children.Clear();trailExample=null;gradientBar=null;ChangePanel();
             var o=S;
-            switch(tab){
+            if(detail!="")BuildDetail();
+            else if(S.SimpleView&&tab!=5)BuildSimple();
+            else switch(tab){
                 case 0:
-                    Range("指针大小",o.Size,16,96,1,"px",v=>o.Size=v,false,true,true);
+                    Shortcuts(ThemePage,MixPage,PanPage);
+                    Range("指针大小",o.Size,16,96,1,"px",v=>o.Size=v,false,true,true,reset:Defaults.Size);
                     Choices("配色模式",new[]{"自动","中文","英文","大写"},o.FixedMode,v=>{o.FixedMode=v;ResetPreviewMode();});
                     Divider();
                     Section("状态颜色","恢复配色",()=>InPageReset(()=>{
@@ -155,10 +165,10 @@ namespace Glow
                     Swatch("英文输入",o.English,v=>o.English=v);
                     Swatch("大写锁定",o.Caps,v=>o.Caps=v);
                     Swatch("未识别",o.Unknown,v=>o.Unknown=v);
-                    TipText(o.FixedMode==0?(o.CapsFirst?"点击色块可自定义。大写锁定时优先使用大写色。":"大写锁定优先配色已关闭，可在「输入识别」中调整。"):"固定配色已开启。选择「自动」即可跟随输入状态。");
+                    if(o.FixedMode!=0||!o.CapsFirst)TipText(o.FixedMode==0?(o.CapsFirst?"点击色块可自定义。大写锁定时优先使用大写色。":"大写锁定优先配色已关闭，可在「输入识别」中调整。"):"固定配色已开启。选择「自动」即可跟随输入状态。");
                     Divider();
                     Toggle("动画指针",o.Animations,v=>o.Animations=v,"忙碌、后台工作、帮助、链接和移动图标使用原生动画。",true);
-                    Range("旋转周期",o.Cycle,400,2400,20,"ms",v=>o.Cycle=v,false,o.Animations,true);
+                    Range("旋转周期",o.Cycle,400,2400,20,"ms",v=>o.Cycle=v,false,o.Animations,true,reset:Defaults.Cycle);
                     Toggle("跟随各显示器缩放",o.DpiScale,v=>o.DpiScale=v,"开启时，32 px 的指针在 150% 缩放的屏幕上使用 48 个物理像素。");
                     break;
                 case 1:
@@ -168,6 +178,7 @@ namespace Glow
                     ClickOptions();
                     break;
                 case 3:
+                    Link(ShowPage,"聚光圈、点击强调与十字线");
                     Section("指针光晕","恢复默认",()=>InPageReset(()=>{
                         var d=new Options();o.Halo=d.Halo;o.HaloFollow=d.HaloFollow;o.HaloColor=d.HaloColor;o.HaloAlways=d.HaloAlways;
                         o.HaloPower=d.HaloPower;o.HaloMs=d.HaloMs;o.HaloWidth=d.HaloWidth;o.HaloRadius=d.HaloRadius;o.HaloGlow=d.HaloGlow;
@@ -176,18 +187,20 @@ namespace Glow
                     Toggle("启用指针光晕",o.Halo,v=>o.Halo=v);
                     Follow("光晕",o.HaloFollow,v=>o.HaloFollow=v,o.HaloColor,v=>o.HaloColor=v);
                     Toggle("静止时也显示",o.HaloAlways,v=>o.HaloAlways=v,"常亮时无需设置消退时间。",true);
-                    Range("亮度",o.HaloPower,0,100,1,"%",v=>o.HaloPower=v);
-                    Range("消退时间",o.HaloMs,60,2400,10,"ms",v=>o.HaloMs=v,false,!o.HaloAlways);
-                    Range("外圈粗细",o.HaloWidth,0,120,1,"px",v=>o.HaloWidth=v,true);
-                    Range("半径",o.HaloRadius,6,130,1,"px",v=>o.HaloRadius=v);
-                    Range("辉光宽度",o.HaloGlow,0,48,1,"px",v=>o.HaloGlow=v);
+                    Range("亮度",o.HaloPower,0,100,1,"%",v=>o.HaloPower=v,reset:Defaults.HaloPower);
+                    Range("消退时间",o.HaloMs,60,2400,10,"ms",v=>o.HaloMs=v,false,!o.HaloAlways,reset:Defaults.HaloMs);
+                    Range("外圈粗细",o.HaloWidth,0,120,1,"px",v=>o.HaloWidth=v,true,reset:Defaults.HaloWidth);
+                    Range("半径",o.HaloRadius,6,130,1,"px",v=>o.HaloRadius=v,reset:Defaults.HaloRadius);
+                    Range("辉光宽度",o.HaloGlow,0,48,1,"px",v=>o.HaloGlow=v,reset:Defaults.HaloGlow);
                     Divider();
                     Toggle("连按两次 Ctrl 定位指针",o.Locator,v=>o.Locator=v);
-                    Range("定位半径",o.LocateRadius,32,240,2,"px",v=>o.LocateRadius=v);
-                    Range("定位时长",o.LocateMs,200,1500,10,"ms",v=>o.LocateMs=v);
+                    Range("定位半径",o.LocateRadius,32,240,2,"px",v=>o.LocateRadius=v,reset:Defaults.LocateRadius);
+                    Range("定位时长",o.LocateMs,200,1500,10,"ms",v=>o.LocateMs=v,reset:Defaults.LocateMs);
                     break;
                 case 5:UpdateOptions();break;
                 default:
+                    Shortcuts(LayoutPage,SmartPage,DisplayPage);
+                    Shortcuts(KeyPage,SpeedPage,ThemePage);
                     var extras=Ui.Grid("34","*,8,*,8,1.15*");
                     extras.Put(Ui.Button("场景与应用",()=>OpenPreferences(0)));
                     extras.Put(Ui.Button("快捷键",()=>OpenPreferences(2)),0,2);
@@ -203,7 +216,7 @@ namespace Glow
                     Section("排除应用","选择程序",PickExcluded);
                     var box=new TextBox {Text=o.Exclusions,AcceptsReturn=true,Height=58,MaxLength=3000,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,FontSize=12.5};
                     box.Name("排除应用列表");
-                    box.TextChanged+=(sender,e)=>{o.Exclusions=box.Text;session.Edited();};
+                    box.TextChanged+=(sender,e)=>{o.Exclusions=box.Text;session.Edited(false,box);};
                     Add(box);
                     TipText("进程名用逗号或换行分隔。前台时还原指针并暂停光效。");
                     Divider(true);
@@ -277,7 +290,7 @@ namespace Glow
                 using(var zip=new ZipArchive(fs,ZipArchiveMode.Create)){
                     foreach(var mode in new[]{Mode.Chinese,Mode.English,Mode.Caps}){
                         foreach(Role role in Roles.SystemRoles){
-                            var a=Codec.Create(opts.Shape,opts.Size,opts.Accent(mode),role,opts.Animations,opts.Cycle);
+                            var a=opts.Resolve(role).Create(role,opts.Accent(mode));
                             var data=a.Animation??a.Still;
                             string name=Names.Input[(int)mode]+"/"+((int)role+1).ToString("00")+"-"+Roles.Name[(int)role]+(a.IsAnimated?".ani":".cur");
                             using(var stream=zip.CreateEntry(name,CompressionLevel.Optimal).Open())stream.Write(data,0,data.Length);

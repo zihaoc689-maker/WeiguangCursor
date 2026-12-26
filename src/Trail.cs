@@ -29,6 +29,9 @@ namespace Glow
         readonly List<Vertex> curve=new List<Vertex>(320);
         readonly TrailRaster raster=new TrailRaster();
         int start,size;
+        double walked;
+        long precisionAt=-1,dragAt=-1;
+        float dragFrom=1,dragTarget=1;
         float limit,life,slack,minimumLength,previousAge;
         long time;
         Rectangle bounds;
@@ -42,7 +45,8 @@ namespace Glow
 
         public void Clear()
         {
-            start=size=0;
+            start=size=0;walked=0;precisionAt=-1;
+            dragAt=-1;dragFrom=dragTarget=1;
             curve.Clear();
             bounds=Rectangle.Empty;
         }
@@ -50,11 +54,13 @@ namespace Glow
         int Index(int i) {return (start+i)%Capacity;}
         public void Record(float x,float y,long t,FxConfig cfg)
         {
+            if(precisionAt>=0)Clear();
             var p=new Sample{X=x,Y=y,T=t};
             if(size>0){
                 var prev=history[Index(size-1)];
                 long elapsed=t-prev.T;
                 float dx=x-prev.X,dy=y-prev.Y;
+                walked+=Length(dx,dy);
                 float jump=elapsed>90?112:640;
                 jump*=cfg.Zoom;
                 if(elapsed<0||elapsed>cfg.O.TrailMs||dx*dx+dy*dy>jump*jump)Clear();
@@ -75,6 +81,23 @@ namespace Glow
             history[Index(size++)]=p;
         }
 
+        static float Ease(float t){t=Sat(t);return t*t*(3-2*t);}
+        internal void Interrupt(long now,Look o)
+        {
+            if(!o.EasePrecise||!o.Precise||size<2){Clear();return;}
+            if(precisionAt<0)precisionAt=now;
+        }
+        float DragScale(long now)
+        {
+            if(dragAt<0)return 1;
+            return dragFrom+(dragTarget-dragFrom)*Ease((now-dragAt)/88f);
+        }
+        internal void Drag(bool active,long now,Look o)
+        {
+            float target=active&&o.DragDim?o.DragPower*.01f:1;
+            if(target==dragTarget)return;
+            dragFrom=DragScale(now);dragAt=now;dragTarget=target;
+        }
         int Collect(long now)
         {
             // Keep one point beyond the duration/length cut and its neighbour.
@@ -254,6 +277,30 @@ namespace Glow
             }
         }
 
+        // Estimate the turn over physical distance on both sides. A single
+        // noisy mouse sample at low speed must never erase the trail.
+        float Reversal(float zoom)
+        {
+            int lo=0,hi=0,n=curve.Count;
+            float span=12*zoom;
+            for(int i=1;i<n-1;i++){
+                var c=curve[i];
+                while(lo<i-1&&curve[lo+1].Distance<=c.Distance-span)lo++;
+                if(hi<=i)hi=i+1;
+                while(hi<n-1&&curve[hi].Distance<c.Distance+span)hi++;
+                var a=curve[lo];var b=curve[hi];
+                float x=c.X-a.X,y=c.Y-a.Y,u=b.X-c.X,v=b.Y-c.Y;
+                float m=Length(x,y),h=Length(u,v);
+                if(m<span*.64f||h<span*.64f)continue;
+                if(x*u+y*v<-.51f*m*h)return c.Distance;
+            }
+            return float.MaxValue;
+        }
+        static float Curve(int head,int middle,int tail,float mix)
+        {
+            float v=mix<.5f?head+(middle-head)*Ease(mix*2):middle+(tail-middle)*Ease(2*mix-1);
+            return v*.01f;
+        }
         void Bake(FxConfig cfg)
         {
             int n=curve.Count;
@@ -262,6 +309,15 @@ namespace Glow
             float total=tail.Distance;
             var o=cfg.O;float width=o.SlowWidth*.01f,power=o.SlowLight*.01f;
             float soft=Min(total,24*cfg.Zoom);
+            float turn=o.SoftenTurn?Reversal(cfg.Zoom):float.MaxValue;
+            float opacity=DragScale(time);
+            if(precisionAt>=0)opacity*=1-Ease((time-precisionAt)/(float)o.PreciseMs);
+            float rest=0;
+            if(o.SoftStop){
+                float age=Math.Max(0,time-history[Index(size-1)].T-24);
+                rest=Ease(age/Math.Max(40,life*.86f));rest*=o.StopSpeed*.01f;
+                opacity*=1-rest;
+            }
             float left=float.MaxValue,top=float.MaxValue,right=float.MinValue,bottom=float.MinValue;
             for(int i=0;i<n;i++){
                 var p=curve[i];
@@ -275,12 +331,32 @@ namespace Glow
                 p.Width=(.2f+.8f*fade)*(o.Adaptive?width+(1-width)*p.Rate:1);
                 p.Fade=fade*(o.Adaptive?power+(1-power)*p.Rate:1);
                 p.Mix=Sat(p.Distance/total);
+                p.Fade*=opacity;
+                if(rest>0){p.Width*=1-.72f*rest;p.Fade*=1-Ease((p.Mix+rest-1)*3.2f);}
+                if(p.Distance>turn)p.Fade*=1-o.TurnDim*.01f*Ease((p.Distance-turn)/(26*cfg.Zoom));
+                if(o.ShapeCurve){
+                    p.Width*=Curve(o.WidthStart,o.WidthMiddle,o.WidthEnd,p.Mix);
+                    p.Fade*=Curve(o.LightStart,o.LightMiddle,o.LightEnd,p.Mix);
+                }
+                if(o.TrailStyle==4){
+                    p.Width*=.26f+(o.CometHead*.01f-.26f)*(float)Math.Exp(-p.Distance/(cfg.Zoom*(2+o.TrailWidth*.21f)));
+                    p.Fade*=1-p.Mix*(1-o.CometTail*.01f);
+                }
+                if(o.TrailStyle==5){
+                    float phase=(float)((walked-p.Distance)/cfg.Zoom);
+                    float pressure=.56f+.82f*(float)Math.Pow(Math.Sin(p.Mix*3.55f+.12f),2);
+                    p.Width*=1+(pressure-1)*o.InkPressure*.01f;
+                    p.Fade*=1-.24f*o.InkGrain*.01f*(float)Math.Pow(Math.Sin(phase*.57),2);
+                }
                 curve[i]=p;
                 left=Math.Min(left,p.X);top=Math.Min(top,p.Y);
                 right=Math.Max(right,p.X);bottom=Math.Max(bottom,p.Y);
             }
             float w=o.TrailWidth*.1f;
             float pad=4+(o.TrailStyle==2?w+2+o.TrailGlow:w*.68f+o.TrailGlow*1.3f)*cfg.Zoom;
+            if(o.ShapeCurve||o.TrailStyle>=3)
+                pad=5+(w*(o.TrailStyle==4?2.25f:1.8f)+o.TrailGlow*1.6f+
+                    (o.TrailStyle==6?o.FireflyDrift:0)+3)*cfg.Zoom;
             bounds=Rectangle.FromLTRB((int)Math.Floor(left-pad),(int)Math.Floor(top-pad),
                 (int)Math.Ceiling(right+pad),(int)Math.Ceiling(bottom+pad));
         }
@@ -289,6 +365,7 @@ namespace Glow
             curve.Clear();bounds=Rectangle.Empty;
             var o=cfg.O;
             if(!o.Trail||o.TrailPower==0||size==0)return bounds;
+            if(precisionAt>=0&&(now-precisionAt>=o.PreciseMs||!o.EasePrecise)){Clear();return bounds;}
             life=o.TrailMs;
             if(now-history[Index(size-1)].T>=life){Clear();return bounds;}
             if(size<2)return bounds;
@@ -308,7 +385,7 @@ namespace Glow
         }
         public void Draw(Graphics g,FxConfig cfg)
         {
-            if(Visible)raster.Draw(g,cfg,curve,bounds,time);
+            if(Visible)raster.Draw(g,cfg,curve,bounds,time,walked);
         }
     }
 }

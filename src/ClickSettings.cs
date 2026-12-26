@@ -33,13 +33,13 @@ namespace Glow
                 }finally{bitmap.UnlockBits(data);}
             }
         }
-        static readonly BitmapSource[,] icons=new BitmapSource[Names.ClickStyles.Length,2];
+        static readonly BitmapSource[,] icons=new BitmapSource[Names.ClickStyles.Length,4];
         internal static BitmapSource Icon(int style,bool selected)
         {
-            int state=selected?1:0;
+            int state=(selected?1:0)+(Ui.Light?2:0);
             if(icons[style,state]==null){
                 var o=new Options{ClickStyle=style,ClickPower=100,ClickRadius=49,ClickWidth=59,ClickGlow=8,ClickFade=50};
-                icons[style,state]=Sample(o,selected?"#51F0C8":"#C8D6EB",96,1,.426f,1f);
+                icons[style,state]=Sample(o,Ui.Light?(selected?"#007863":"#456384"):(selected?"#51F0C8":"#C8D6EB"),96,1,.426f,1f);
             }
             return icons[style,state];
         }
@@ -56,7 +56,8 @@ namespace Glow
             "三段弧光旋转着向外散开",
             "长短交替的细光线向外绽开",
             "六瓣曲线缓缓舒展",
-            "大小不同的小气泡向外漂散"
+            "大小不同的小气泡向外漂散",
+            "水面双环伴随弧形反光","环绕星点向外散开","按住时向内汇聚，松开后回弹","柔和实心波与回声"
         };
         int inkPage;
         static readonly int[] inkOrder={-1,0,2,1};
@@ -68,6 +69,7 @@ namespace Glow
             for(int i=0;i<4;i++)pages.Buttons[i].Name((i==0?"共用":buttonNames[inkOrder[i]])+"光效设置");
             Add(pages.Gap(0,1,0,6));
             if(inkPage==4){PressOptions(S);return;}
+            if(inkPage==0||inkPage==2)Shortcuts(GesturePage,PanPage);
             var id=inkOrder[inkPage];
             var ink=id<0?null:S.Ink(id);
             if(ink==null){
@@ -91,19 +93,20 @@ namespace Glow
             var o=id<0?S:S.ForButton(id);
             Action save=()=>{if(ink!=null)ink.Capture(o);};
             ClickStyles(o,save,id);
+            StyleTuning(o.ClickStyle, id);
             Follow("波纹",o.ClickFollow,v=>{o.ClickFollow=v;save();},o.ClickColor,v=>{o.ClickColor=v;save();});
             Divider(true);
             Choices("扩散节奏",Names.ClickPaces,o.ClickPace,v=>{o.ClickPace=v;save();});
-            Range("亮度",o.ClickPower,0,100,1,"%",v=>{o.ClickPower=v;save();});
-            Range("持续时间",o.ClickMs,80,2000,10,"ms",v=>{o.ClickMs=v;save();});
-            Range("渐隐占比",o.ClickFade,25,95,1,"%",v=>{o.ClickFade=v;save();});
-            Range("线条粗细",o.ClickWidth,5,160,1,"px",v=>{o.ClickWidth=v;save();},true);
-            Range("扩散半径",o.ClickRadius,8,160,1,"px",v=>{o.ClickRadius=v;save();});
-            Range("辉光宽度",o.ClickGlow,0,32,1,"px",v=>{o.ClickGlow=v;save();});
+            Range("亮度",o.ClickPower,0,100,1,"%",v=>{o.ClickPower=v;save();},reset:Defaults.ClickPower);
+            Range("持续时间",o.ClickMs,80,2000,10,"ms",v=>{o.ClickMs=v;save();},reset:Defaults.ClickMs);
+            Range("渐隐占比",o.ClickFade,25,95,1,"%",v=>{o.ClickFade=v;save();},reset:Defaults.ClickFade);
+            Range("线条粗细",o.ClickWidth,5,160,1,"px",v=>{o.ClickWidth=v;save();},true,reset:Defaults.ClickWidth);
+            Range("扩散半径",o.ClickRadius,8,160,1,"px",v=>{o.ClickRadius=v;save();},reset:Defaults.ClickRadius);
+            Range("辉光宽度",o.ClickGlow,0,32,1,"px",v=>{o.ClickGlow=v;save();},reset:Defaults.ClickGlow);
         }
         void ClickStyles(Options o,Action save,int id)
         {
-            var row=new UniformGrid{Columns=Names.ClickStyles.Length,Rows=1,Height=65};
+            var row=new UniformGrid{Columns=5,Rows=2,Height=122};
             var choices=new Button[Names.ClickStyles.Length];
             var pics=new Image[choices.Length];var labels=new TextBlock[choices.Length];
             Action update=()=>{
@@ -119,8 +122,15 @@ namespace Glow
                 labels[j]=Ui.Text(Names.ClickStyles[j],12);labels[j].HorizontalAlignment=HorizontalAlignment.Center;
                 var item=Ui.Col(pics[j],labels[j].Gap(0,1));
                 var b=choices[j]=Ui.Button(item,()=>{
-                    if(o.ClickStyle!=k){o.ClickStyle=k;save();update();Changed();}
-                    Stage.ReplayClicks(id);
+                    if(o.ClickStyle!=k){
+                        bool rebuild=o.ClickStyle>=6||k>=6;
+                        o.ClickStyle=k;save();update();Changed();
+                        if(rebuild)BuildOptions(true);
+                    }
+                    int page=inkPage;
+                    Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(()=>{
+                        if(Stage.ClickPage&&page==inkPage)Stage.ReplayClicks(id);
+                    }));
                 },true).Name("点击样式 · "+Names.ClickStyles[j]);
                 b.Padding=new Thickness(0);b.Margin=new Thickness(1,0,1,0);
                 Ui.Tip(b,effectTips[j]+"。再次点击可重播。");
@@ -166,8 +176,9 @@ namespace Glow
         }
         void ChangePanel()
         {
-            bool active=tab==2&&inkPage!=4;
-            Stage.SetPressPage(tab==2&&inkPage==4);
+            bool active=detail==""&&tab==2&&inkPage!=4;
+            Stage.Special(detail==PanPage?3:detail==GesturePage?gesture:-1);
+            Stage.SetPressPage(detail==""&&tab==2&&inkPage==4);
             if(Stage.ClickPage!=active){Stage.Stop();StopTour();}
             roleBox.Visibility=active?Visibility.Collapsed:Visibility.Visible;
             buttonBox.Visibility=active?Visibility.Visible:Visibility.Collapsed;

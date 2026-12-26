@@ -22,10 +22,10 @@ namespace Glow
         {
             const int cell=174;
             var steps=new[]{15,54,96,142,191,249,302};
-            using(var b=new Bitmap(cell*steps.Length,cell*6,PixelFormat.Format32bppPArgb))
+            using(var b=new Bitmap(cell*steps.Length,cell*Names.ClickStyles.Length,PixelFormat.Format32bppPArgb))
             using(var g=Graphics.FromImage(b)){
                 g.Clear(Color.FromArgb(13,22,36));
-                for(int k=0;k<6;k++){
+                for(int k=0;k<Names.ClickStyles.Length;k++){
                     var cfg=Config(k,count);
                     var scene=new Scene();
                     int i=0;
@@ -87,7 +87,7 @@ namespace Glow
             using(var g=Graphics.FromImage(b)){
                 var scene=new Scene();
                 var scores=new HashSet<long>();
-                for(int i=0;i<6;i++){
+                for(int i=0;i<Names.ClickStyles.Length;i++){
                     var cfg=Config(i);
                     int[] ages={0,8,24,70,140,240,295,320,329,330};
                     scene.Clear();scene.Click(96,96,100,0,cfg);
@@ -105,7 +105,7 @@ namespace Glow
                     Check(peaks[6]<40&&peaks[7]<3&&peaks[8]==0&&peaks[9]==0,"smooth release");
                     Check(scene.Measure(431,cfg).IsEmpty,"nothing left after click");
                 }
-                Check(scores.Count==6,"six distinct images");
+                Check(scores.Count==Names.ClickStyles.Length,"distinct style images");
             }
         }
         static void Settings()
@@ -174,7 +174,7 @@ namespace Glow
             using(var crop=new Bitmap(220,170,PixelFormat.Format32bppPArgb))
             using(var large=Graphics.FromImage(b))
             using(var part=Graphics.FromImage(crop)){
-                for(int i=0;i<6;i++){
+                for(int i=0;i<Names.ClickStyles.Length;i++){
                     o.ClickStyle=i;
                     var cfg=new FxConfig(o,o.Caps,4,true);
                     var scene=new Scene();
@@ -200,7 +200,7 @@ namespace Glow
                 using(var b=new Bitmap(260,260,PixelFormat.Format32bppPArgb))
                 using(var g=Graphics.FromImage(b)){
                     g.TranslateTransform(130,130);g.ScaleTransform(scale,scale);
-                    for(int k=0;k<6;k++){
+                    for(int k=0;k<Names.ClickStyles.Length;k++){
                         var cfg=Config(k,4,1f);
                         var scene=new Scene();
                         scene.Click(0,0,0,0,cfg);scene.Click(0,0,40,1,cfg);scene.Click(0,0,97,2,cfg);
@@ -242,7 +242,7 @@ namespace Glow
         {
             try{
                 Sheet(1);Sheet(2);Timing();CheckPixels();Settings();Geometry();Scaling();
-                for(int k=0;k<6;k++)Stress(36,10,2,k,1.5f);
+                for(int k=0;k<Names.ClickStyles.Length;k++)Stress(36,10,2,k,1.5f);
                 Stress(160,2,4,0,2f);Stress(160,8,4,0,2f);Stress(160,8,4,4,2f);
                 Console.WriteLine("PASS "+tests);return 0;
             }catch(Exception ex){Console.WriteLine(ex);return 1;}

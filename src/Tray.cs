@@ -8,6 +8,7 @@ namespace Glow
     internal sealed class Tray:IDisposable
     {
         readonly Session session;
+        QuickPanel quick;
         readonly NotifyIcon tray;
         readonly Icon icon;
         readonly ContextMenuStrip menu;
@@ -62,7 +63,14 @@ namespace Glow
             tray.Visible=true;
 #endif
             tray.BalloonTipClicked+=(s,e)=>runtime.OpenUpdates();
-            tray.MouseClick+=(s,e)=>{if(e.Button==MouseButtons.Left)runtime.Show();};
+            tray.MouseClick+=(s,e)=>{
+                if(e.Button!=MouseButtons.Left)return;
+                if(!runtime.S.QuickPanel){runtime.Show();return;}
+                if(quick?.IsVisible==true){quick.Close();return;}
+                quick=new QuickPanel(runtime);
+                quick.Closed+=(a,b)=>quick=null;
+                quick.Show();quick?.Activate();
+            };
         }
         internal void NewVersion(string text)
         {
@@ -102,7 +110,7 @@ namespace Glow
         }
         public void Dispose()
         {
-            tray.Visible=false;tray.Dispose();menu.Dispose();icon.Dispose();
+            quick?.Close();tray.Visible=false;tray.Dispose();menu.Dispose();icon.Dispose();
         }
     }
 }

@@ -15,7 +15,7 @@ namespace Glow
         public readonly float Zoom;
         public readonly bool Enabled;
         public readonly string Key;
-        readonly FxConfig[] overrides;
+        readonly FxConfig[] overrides,extras;
         public FxConfig(Options options,string status,float zoom,bool enabled):this(options,status,zoom,enabled,true){}
         FxConfig(Options options,string status,float zoom,bool enabled,bool root)
         {
@@ -29,7 +29,17 @@ namespace Glow
                 if(overrides==null)overrides=new FxConfig[3];
                 overrides[i]=new FxConfig(O.ForButton(i),status,zoom,enabled,false);
             }
+            if(root&&O.AnyGestures()){
+                extras=new FxConfig[3];
+                for(int i=0;i<3;i++){
+                    var ink=O.Gesture(i);
+                    if(!ink.Enabled)continue;
+                    var copy=O.VisualCopy();ink.Apply(copy);
+                    extras[i]=new FxConfig(copy,status,zoom,enabled,false);
+                }
+            }
         }
+        internal FxConfig Extra(int id){return extras?[id];}
         internal FxConfig ForButton(int id){return overrides==null||id<0||id>2?this:overrides[id]??this;}
         internal static Color Parse(string hex)
         {
@@ -39,12 +49,13 @@ namespace Glow
 
     // All effect coordinates are physical pixels. The same scene class is used in
     // the interactive preview and by the native click-through layered window.
-    internal sealed class Scene
+    internal sealed partial class Scene
     {
         struct Spot {
             public float X,Y;
             public long Time;
-            public int Rings,Button;
+            public int Rings,Button,Extra;
+            public bool Latched;
             public bool Locate;
             public FxConfig AtPress;
         }
@@ -59,15 +70,16 @@ namespace Glow
 
         public void Clear()
         {
-            ribbon.Clear();waves.Clear();positioned=false;
+            ribbon.Clear();waves.Clear();positioned=false;ClearGestures();
         }
-        public void Release(){Clear();ribbon.Release();flashes.Release();}
+        public void Release(){Clear();ribbon.Release();flashes.Release();panArt.Clear();}
         public void Move(float x,float y,long now,FxConfig cfg,bool trail=true)
         {
             bool draw=cfg.O.Trail&&trail&&cfg.O.TrailPower>0;
-            if(!draw)ribbon.Clear();
+            if(!draw){if(cfg.O.Trail&&!trail)ribbon.Interrupt(now,cfg.O);else ribbon.Clear();}
             if(positioned&&latest.X==x&&latest.Y==y)return;
             latest=new Spot{X=x,Y=y,Time=now};
+            Track(x,y,now,cfg);
             positioned=true;
             if(draw)ribbon.Record(x,y,now,cfg);
         }
@@ -96,12 +108,18 @@ namespace Glow
         }
         public Rectangle Measure(long now,FxConfig cfg)
         {
-            var o=cfg.O;float z=cfg.Zoom;Rectangle bounds=ribbon.Prepare(now,cfg);
+            var o=cfg.O;float z=cfg.Zoom;
+            Gestures(now,cfg);
+            Rectangle bounds=ribbon.Prepare(now,cfg);
+            MeasureGuide(ref bounds,now,cfg);
             if(HaloPower(now,o)>.001f)
                 Enclose(ref bounds,latest.X,latest.Y,(o.HaloRadius+o.HaloGlow+o.HaloWidth*.1f)*z+4);
             for(int i=waves.Count-1;i>=0;i--){
                 var w=waves[i];
-                if((!w.Locate&&!o.CanClick(w.Button))||now-w.Time>=(w.Locate?o.LocateMs:w.AtPress.O.ClickMs)){
+                if(w.Latched&&now-w.Time>w.AtPress.O.ClickMs*.35){
+                    w.Time=now-(long)(w.AtPress.O.ClickMs*.35);waves[i]=w;
+                }
+                if((!w.Locate&&(w.Extra==0?!o.CanClick(w.Button):!o.Gesture(w.Extra-1).Enabled))||now-w.Time>=(w.Locate?o.LocateMs:w.AtPress.O.ClickMs)){
                     waves.RemoveAt(i);continue;
                 }
                 float margin=w.Locate?(o.LocateRadius+20)*z+3:ClickMotion.Reach(w.AtPress.O,w.AtPress.Zoom);
@@ -111,14 +129,14 @@ namespace Glow
             // locations. Keep the newest effect centered if displays are far apart.
             const int cap=2304;
             if(bounds.Width>cap||bounds.Height>cap){
-                var p=positioned?latest:waves[waves.Count-1];
+                var p=positioned||waves.Count==0?latest:waves[waves.Count-1];
                 bounds.Intersect(new Rectangle((int)p.X-cap/2,(int)p.Y-cap/2,cap,cap));
             }
             return bounds;
         }
         public bool Steady(long now,FxConfig cfg)
         {
-            return cfg.O.Halo&&cfg.O.HaloAlways&&positioned&&!ribbon.Visible&&waves.Count==0&&now-latest.Time>60;
+            return !Pending(cfg.O)&&(cfg.O.Halo&&cfg.O.HaloAlways||cfg.O.Present&&(cfg.O.PresentSpot||cfg.O.PresentGuide))&&positioned&&!ribbon.Visible&&waves.Count==0&&now-latest.Time>60;
         }
         static void Circle(Graphics g,Pen p,float x,float y,float r)
         {
@@ -171,6 +189,7 @@ namespace Glow
                     flashes.Add(e.AtPress,e.X,e.Y,now-e.Time,e.Rings);
                 }
                 flashes.Flush(g);
+                DrawGuide(g,pen,brush,now,cfg);
             }
         }
     }

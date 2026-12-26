@@ -106,8 +106,8 @@ namespace Glow
         void Performance()
         {
             Add(Card(Switch("限制桌面光效帧率",S.FrameLimit,v=>S.FrameLimit=v,true),
-                Range("帧率上限",S.MaxHz,30,165,1,"fps",v=>S.MaxHz=v,S.FrameLimit),
-                Hint("默认跟随显示器刷新率，最高 165 fps。仅调整光效绘制频率，鼠标移动仍由 Windows 控制。")));
+                Range("帧率上限",S.MaxHz,30,500,1,"fps",v=>S.MaxHz=v,S.FrameLimit),
+                Hint("默认最高 165 fps，可在「通用 → 性能与省电」启用高刷。仅调整光效绘制频率，鼠标移动仍由 Windows 控制。")));
             Add(Card(Switch("空闲时释放光效缓存",S.IdleSaver,v=>S.IdleSaver=v,true),
                 Range("空闲时长",S.IdleSeconds,1,60,1,"秒",v=>S.IdleSeconds=v,S.IdleSaver),
                 Hint("光效消退且鼠标静止一段时间后释放绘制缓存。再次移动或点击时自动重建。")).Gap(0,11));

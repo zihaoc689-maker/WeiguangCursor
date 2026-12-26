@@ -29,6 +29,7 @@ namespace Glow
         internal readonly Version Version;
         internal readonly long Size;
         internal readonly string Hash;
+        internal string Notes {get;private set;}="";
         internal string Tag {get{return "v"+Version.ToString(3);}}
         internal string Page {get{return Site+"/releases/tag/"+Tag;}}
         internal string Url {get{return Site+"/releases/download/"+Tag+"/"+Asset;}}
@@ -73,6 +74,15 @@ namespace Glow
                 if(url as string!=match.Url)throw new InvalidDataException("下载地址与官方仓库不一致。");
             }
             if(match==null)throw new InvalidDataException("正式版还未提供 Windows 程序。");
+            object body;
+            if(doc.TryGetValue("body",out body)&&body is string){
+                var note=new StringBuilder();
+                foreach(char c in (string)body){
+                    if(note.Length>=1800)break;
+                    if(c=='\n'||!char.IsControl(c))note.Append(c);
+                }
+                match.Notes=note.ToString().Trim();
+            }
             return match;
         }
         internal static string Digest(Stream stream)

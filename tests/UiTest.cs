@@ -90,7 +90,7 @@ namespace Glow
                         if(!desk.Stage.ClickPage)throw new Exception("Click page not mounted");
                         for(int k=0;k<Names.ClickStyles.Length;k++){
                             Click(desk,"点击样式 · "+Names.ClickStyles[k]);
-                            if(runtime.S.ClickStyle!=k||!desk.Stage.IsPlaying)throw new Exception("Style or preview "+k);
+                            if(runtime.S.ClickStyle!=k||!desk.Stage.IsPlaying)throw new Exception("Style or preview "+k+" value="+runtime.S.ClickStyle+" playing="+desk.Stage.IsPlaying+" click="+runtime.S.Click+" rings="+runtime.S.LeftRings+" duration="+runtime.S.ClickMs);
                             if(k==3){Wait(92);Dump(root,"playing-clicks");}
                             Click(desk,"停止演示");
                             if(k==2||k==4||k==5)Dump(root,"click-style-"+k);

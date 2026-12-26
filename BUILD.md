@@ -4,6 +4,31 @@
 
 双击已编译的「微光.exe」，首次启动使用 A 素白。所有主题、指针绘制代码与界面资源都内置于程序。正常启动会在当前会话中替换指针，预览模式不会写入设置或更改系统指针。详细操作见「使用说明.txt」。
 
+## 1.5 版
+
+1.5.0 合并了 1.4.1 的修复。保留原有的枚举顺序、颜色和用户配置。新效果使用独立字段，旧配置加载时保持关闭。首次保存旧文件会额外保留 `settings.before-1.5.json`。自动更新偏好和开机启动位置与场景数据分开。
+
+- `Mixing` 按角色计算外形、尺寸、动画与周期。画廊、设置、Windows 指针和导出使用同一套角色数据。系统减少动画或节能暂停动画时，静态输出优先。
+- `MotionOptions`、`GestureScene` 与 `ClickRaster` 处理双击、长按、滚轮和每键光效。每个手势使用独立副本，触发时保留样式与颜色。光带按曲线距离采样，头部、中段与尾部可分别调粗细和亮度。
+- `Activity` 和 `SmartOptions` 按当前窗口、显示器与供电情况调整运行时快照。输入淡化参考最近输入时刻、鼠标活动及插入点，不能判断所有输入法，未读取键入内容。动态降帧和空闲缓存释放可分别配置。
+- `EditHistory` 保存本次运行内的设置变动，合并连续拖动。主题文件采用独立的外观数据。输入识别、全局热键、应用和显示器规则不写入主题或扩展。
+- `Maintenance` 只接受固定大小和 SHA-256 均匹配的官方 1.4.0 程序回退，确认后另存当前配置。清理缓存会跳过当前下载、回退版本、非更新文件和重解析点。
+
+### 中键滚动
+
+系统角色的替换范围见 [SetSystemCursor](https://learn.microsoft.com/zh-cn/windows/win32/api/winuser/nf-winuser-setsystemcursor)。[Chromium 的自动滚动控制器](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/page/autoscroll_controller.cc)由浏览器处理。桌面模式仅绘制鼠标穿透标记，不注入应用、不拦截原生中键操作。智能识别根据光标变化推断，按住和点按模式可手动启用。
+
+`PanArt` 同时提供 WPF 与 SVG 路径。`ScrollPackage` 将内嵌的 `assets/scroll`、外形数据、选定颜色和参数写成 ZIP。Manifest V3 内容脚本在普通 HTTP(S) 网页运行，找到最近可滚动元素后才处理空白区的中键操作，使用本地存储保存选项。加载方法与限制见 [使用说明](使用说明.txt)。
+
+以下是可选浏览器集成测试。使用安装了 Node.js、`playwright-core` 和配套 Chromium 的测试环境，运行时只启动临时浏览器配置和本地 HTTP 服务。指定可执行文件时，请使用允许加载未打包扩展的测试浏览器。若仅需验证页面脚本，可加 `--fixture`，此模式不验证扩展加载。
+
+```powershell
+.\build.ps1 -Test PanTest
+& '.\bin\PanTest.exe'
+Expand-Archive -LiteralPath 'bin\scroll.zip' -DestinationPath 'bin\web' -Force
+node tests/scroll.test.cjs
+```
+
 ## 1.4 版
 
 - 形状编号从 0 开始。素白、夜翼、露珠、弧光沿用原编号，纸鸢、墨锋、像素、新芽追加在末尾。旧场景继续使用原来的形状。所有主题共用 17 个 Windows 角色、点击热点和导出通道。绘制、设置页、托盘和快捷键使用同一份列表。
@@ -72,7 +97,7 @@
 | ReleaseFeed.cs、UpdateInstaller.cs | GitHub 正式版解析、下载校验、原路径替换与进程交接 |
 | CursorService.cs、CursorBackup.cs | 后台绘制、缓存、系统指针替换、恢复和独立恢复进程 |
 | Effects.cs、Overlay.cs | 桌面与预览共用的光效场景、鼠标采样、点击穿透的透明窗口 |
-| ClickMotion.cs、ClickRaster.cs、ClickScale.cs | 各圈时间曲线、六种光效、分块及大半径插值 |
+| ClickMotion.cs、ClickRaster.cs、ClickScale.cs | 各圈时间曲线、十种光效、分块及大半径插值 |
 | ClickSettings.cs、ClickPreview.cs | 样式选择、按键数量、放大静帧与点击重播 |
 | Brand.cs | 应用图标与多尺寸 ICO 打包 |
 | Trail.cs、TrailRaster.cs | 轨迹历史、曲线插值、非累积辉光、抗锯齿和双线 |
@@ -98,6 +123,12 @@
 
 | 测试入口 | 用途 |
 | --- | --- |
+| ModernTest | 旧版配置逐值比对、混搭导出、主题、历史、多屏、供电与手势。可传入旧配置的副本路径 |
+| ModernUiTest | 以隔离配置离屏测试深浅主题、预览、设置页和交互，生成示例截图 |
+| MotionTest | 七款拖尾、三段曲线、停止与转向、颜色过渡和精细模式 |
+| PanTest | 八种中键标记、方向、应用光标切换、取消与导出扩展，生成 bin/scroll.zip |
+| MaintenanceTest | 传入 1.4.0 官方 EXE 路径可离线测试版本校验、回退备份与缓存清理，也可用 `--github` 下载旧程序测试 |
+| ExperienceBench | 测量固定轨迹的渲染开销，结果不代表系统的输入延迟 |
 | CollectionTest | 八款外形、三种状态色、动画帧、11 档尺寸和 408 个原生文件。传入旧配置路径可在隔离目录检查保存前后一致性 |
 | FeedTest | 发布数据解析、地址验证、文件校验、取消与异常清理。附加 `--github` 可实际下载并校验最新正式版 |
 | UpdateTest | 定时、开关、缓存复用、失败和重试。附加 `--github` 可在独立目录模拟较低版本，等待计时器触发真实下载和再次检查，不安装 |
@@ -111,7 +142,7 @@
 | AssetsTest | 按 8 档像素尺寸验证 Windows 原生光标、点击点和动画，生成测试用 ICO 与预览图 |
 | CoreTest | 颜色优先级、状态判断、配置备份、导出 51 个资源、渲染边界和透明窗口 |
 | TrailTest | 高频采样、尖端定位、亮度与尾端过渡、曲线与双线、缩放比例、超大画布和绘制耗时 |
-| ClickTest | 六种光效的时序与像素覆盖、缩放、开关、旧配置导入、快速连点及耗时 |
+| ClickTest | 十种光效的时序与像素覆盖、缩放、开关、旧配置导入、快速连点及耗时 |
 | IconTest | 比较生成的 ICO 与源码附带的资源，传入 EXE 路径时检查 Windows 提取的每档图标 |
 | ClockTest | 帧调度、模拟高频消息和节能模式的计时 |
 | StartupTest | 在临时隔离的注册表分支中验证开机自启动开关 |
